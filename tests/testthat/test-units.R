@@ -91,3 +91,28 @@ test_that("parallel batches work with the installed httr2 (pool was removed afte
   expect_false(res[[2]]$ok)
   expect_equal(res[[2]]$status, 404L)
 })
+
+test_that("privacy notice reflects the evaluation mode and optional operator details", {
+  off <- as.character(privacy_notice("off", 6, list(operator = "", contact = "")))
+  expect_false(grepl("is run by", off, fixed = TRUE))
+  expect_false(grepl("router.huggingface.co", off, fixed = TRUE))
+  expect_match(off, "sets no cookies", fixed = TRUE)
+  expect_match(off, "not legal advice", fixed = TRUE)
+  byo <- as.character(privacy_notice("byo", 6, list(operator = "Acme <Labs>", contact = "privacy@example.org")))
+  expect_match(byo, "router.huggingface.co", fixed = TRUE)
+  expect_match(byo, "not stored, cached or logged", fixed = TRUE)
+  expect_match(byo, "is run by Acme &lt;Labs&gt;.", fixed = TRUE)   # operator text is escaped
+  expect_match(byo, "Contact: privacy@example.org", fixed = TRUE)
+  expect_match(as.character(privacy_notice("server", 6, list(operator = "", contact = ""))), "billed to its account", fixed = TRUE)
+})
+
+test_that("the UI loads no fonts from third parties", {
+  app <- readLines(file.path(app_root, "app.R"))
+  expect_false(any(grepl("font_google", app, fixed = TRUE)))
+  css <- readLines(file.path(app_root, "www", "fonts", "schibsted-grotesk.css"))
+  urls <- regmatches(css, regexpr("url\\([^)]*\\)", css))
+  expect_length(urls, 6)
+  expect_true(all(startsWith(urls, "url(./")))
+  files <- sub("^url\\(\\./(.*)\\)$", "\\1", urls)
+  expect_true(all(file.exists(file.path(app_root, "www", "fonts", files))))
+})

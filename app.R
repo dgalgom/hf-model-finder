@@ -57,10 +57,9 @@ environment(bg_job) <- globalenv()
 
 theme <- bs_theme(
   version = 5, bg = "#ffffff", fg = "#151515", primary = "#c8371e", secondary = "#5c5852",
-  base_font = font_collection(font_google("Schibsted Grotesk", wght = c(400, 600, 700), local = FALSE),
-                              "system-ui", "-apple-system", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"),
-  heading_font = font_collection(font_google("Schibsted Grotesk", wght = c(600, 700), local = FALSE),
-                                 "system-ui", "-apple-system", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"),
+  # Self-hosted (www/fonts), so visitors' browsers never contact Google Fonts.
+  base_font = font_collection("Schibsted Grotesk", "system-ui", "-apple-system", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"),
+  heading_font = font_collection("Schibsted Grotesk", "system-ui", "-apple-system", "Segoe UI", "Helvetica Neue", "Arial", "sans-serif"),
   "border-radius" = "6px"
 )
 
@@ -77,6 +76,7 @@ ui <- page_sidebar(
   # lets bslib >= 0.7 shrink the tabbed card to ~0 px, hiding every tab.
   fillable = FALSE,
   tags$head(
+    tags$link(rel = "stylesheet", href = "fonts/schibsted-grotesk.css"),
     tags$link(rel = "stylesheet", href = "app.css"),
     tags$script(HTML("function hfmfCopy(){var el=document.getElementById('snippet-code');if(!el)return;var t=el.innerText;var b=document.getElementById('copy-snippet');function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy code';},1500);}function fallback(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){b.textContent='Select the code and copy it';}document.body.removeChild(ta);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback);}else{fallback();}}")),
     tags$script(HTML("Shiny.addCustomMessageHandler('scrollTo', function(id){var e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});});")),
@@ -95,7 +95,7 @@ ui <- page_sidebar(
         checkboxGroupInput("licences", "Licences accepted for commercial use",
                            choices = setNames(names(LICENCE_CLASS_LABELS), LICENCE_CLASS_LABELS),
                            selected = DEFAULT_OPTIONS$licence_classes),
-        helpText("Non-commercial and research-only licences are always excluded."),
+        helpText("Non-commercial and research-only licences are always excluded.", LICENCE_DISCLAIMER),
         radioButtons("language_mode", "English requirement", choices = LANGUAGE_MODES,
                      selected = DEFAULT_OPTIONS$language_mode),
         numericInput("max_params", "Max parameters (billions, blank = any)", value = NULL, min = 0.01, step = 1),
@@ -116,7 +116,8 @@ ui <- page_sidebar(
         actionLink("reset_w", "Reset weights")
       )
     ),
-    div(class = "mode-note", if (DEMO_MODE) "Demo mode: offline snapshot (Text Generation only)." else "Live data from huggingface.co")
+    div(class = "mode-note", if (DEMO_MODE) "Demo mode: offline snapshot (Text Generation only)." else "Live data from huggingface.co"),
+    actionLink("privacy", "Privacy & terms", class = "privacy-link")
   ),
   if (DEMO_MODE) div(class = "demo-banner",
     "Demo data: real Hub values captured on 8 Dec 2026 for 21 text-generation models; benchmark ranks come from the OpenEvals leaderboard snapshot (March 2026); trending is an ordinal stand-in. See demo/PROVENANCE.md."),
@@ -304,6 +305,7 @@ server <- function(input, output, session) {
                    similarity = " 'score' is your gold similarity (any numeric scale)."))),
           downloadButton("eval_template", "Download template", class = "btn-sm btn-outline-secondary"),
           fileInput("eval_file", NULL, accept = c(".csv", "text/csv"), buttonLabel = "Upload CSV", placeholder = "No file"),
+          p(class = "fine", UPLOAD_NOTICE),
           sliderInput("eval_rows", "Rows to use", min = 10, max = EVAL$max_rows_limit, value = EVAL$max_rows_default, step = 10, ticks = FALSE),
           if (spec$route == "chat") tagList(
             checkboxInput("eval_answer_only", "Ask for the final answer only", TRUE),
@@ -341,6 +343,9 @@ server <- function(input, output, session) {
     calls <- if (EVAL_TASKS[[result()$task]]$route == "embed") m * ceiling(2 * n / EVAL$embed_batch) else n * m
     p(class = "fine", sprintf("This run makes about %d API calls (%d rows x %d models).", calls, n, m))
   })
+
+  observeEvent(input$privacy, showModal(modalDialog(title = "Privacy & terms", size = "l", easyClose = TRUE,
+    footer = modalButton("Close"), privacy_notice(EVAL_MODE))))
 
   eval_session_runs <- 0L  # server-mode runs started in this browser session
   observeEvent(input$eval_go, {

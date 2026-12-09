@@ -265,6 +265,7 @@ R/eval.R              own-data evaluation: CSV checks, requests, metrics
 R/eval_access.R       evaluation access modes (off / byo / server) and run limits
 R/lineage.R           lineage network: levels 1-2
 R/weights.R           level 3: safetensors range reads, decoding, distances
+R/notices.R           privacy notice, upload notice and licence disclaimer
 R/ui_components.R     verdict card, snippet panel, score breakdown chart, tables, detail view
 R/dev_fakes.R         developer test doubles (HFMF_FAKE_EVAL / HFMF_FAKE_WEIGHTS only)
 R/reference_data.R    loads data/tasks.csv and data/licenses.csv
@@ -274,6 +275,7 @@ data/tasks.csv        57 tasks from @huggingface/tasks v0.22.41 (with modality)
 data/licenses.csv     Hub licence identifiers -> commercial-use class
 demo/                 offline snapshot + PROVENANCE.md + build script
 www/app.css           app styles
+www/fonts/            self-hosted Schibsted Grotesk (SIL OFL 1.1)
 tests/testthat/       unit and integration tests
 tests/python/         semantic checker for generated Python snippets
 tests/live/           optional smoke test against the live Hub
@@ -291,6 +293,7 @@ Set these as **environment variables**. [`.Renviron.example`](.Renviron.example)
 | `HFMF_CACHE_DIR`, `HFMF_CACHE_HOURS` | Shared cache, used by all users and workers | tempdir, `6` h |
 | `HFMF_EVAL_MODE` | Who pays for *Evaluate on your data*: `off`, `byo` or `server` ([details](#who-pays-evaluation-access-modes)) | `off` |
 | `HFMF_EVAL_MAX_RUNS_PER_SESSION`, `HFMF_EVAL_MAX_RUNS_PER_HOUR` | Limits for `server` mode | `3`, `20` |
+| `HFMF_OPERATOR`, `HFMF_CONTACT` | Who runs this deployment and how to reach them, shown in the in-app **Privacy & terms** notice | none |
 | `HFMF_DEMO` | `1` = offline demo (evaluation and weight checks are disabled: they need live access) | `0` |
 | `HFMF_FAKE_EVAL`, `HFMF_FAKE_WEIGHTS` | Developer test mode with synthetic outputs, clearly bannered; never for real use | `0` |
 
@@ -312,6 +315,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
   Never put them in this folder.
 - **Ignored files:** `.Renviron`, `.env` and `*.env` are listed in [`.gitignore`](.gitignore) and [`.dockerignore`](.dockerignore), so they are never committed or copied into a Docker image.
 - **Evaluation billing:** *Evaluate on your data* is off by default (`HFMF_EVAL_MODE=off`). For a public deployment that offers it, use `byo` so each visitor pays with their own token. Their token is used only for that run, and is never written to the shared cache, logs or results.
+- **Privacy notice:** a **Privacy & terms** link in the sidebar explains what is sent where, and adapts to the evaluation mode. The app sets no cookies, has no analytics, and serves its own fonts (no Google Fonts), so visitors' browsers contact no third party. Uploaded CSVs are deleted when the visitor's session ends. The notice is a starting point, not legal advice: set `HFMF_OPERATOR` and `HFMF_CONTACT`, and have it reviewed for your jurisdiction before offering the app to clients.
 - **Least privilege:**
   - Use a **fine-grained** Hugging Face token. Add the *Make calls to Inference Providers* permission only if you use evaluation or hosted snippets.
   - Use a GitHub fine-grained token with **public repositories only and no permissions**.
@@ -366,6 +370,8 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 ## 📄 License
 
 [MIT](LICENSE) © Daniel Gallardo Gómez
+
+The bundled Schibsted Grotesk font files (`www/fonts/`) are under the [SIL Open Font License 1.1](www/fonts/OFL.txt).
 
 Model licences are the responsibility of each model's authors. This app's licence classification is not legal advice.
 

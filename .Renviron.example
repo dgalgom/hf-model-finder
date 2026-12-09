@@ -29,5 +29,9 @@ HFMF_EVAL_MODE=off
 HFMF_EVAL_MAX_RUNS_PER_SESSION=3
 HFMF_EVAL_MAX_RUNS_PER_HOUR=20
 
+# Shown in the in-app "Privacy & terms" notice (optional; use a dedicated address)
+HFMF_OPERATOR=
+HFMF_CONTACT=
+
 # 1 = offline demo using demo/fixtures.json
 HFMF_DEMO=0
