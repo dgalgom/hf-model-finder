@@ -29,8 +29,8 @@ HF Model Finder is an **R Shiny app** that searches the Hugging Face Hub for the
 
 <p align="center">
   <img src="docs/img/recommendation.png" width="900"
-       alt="HF Model Finder: the sidebar with task and constraints, and the recommendation card for deepseek-ai/DeepSeek-V3.2 with its composite score, drivers, comparison with the runner-up, robustness check and caveats">
-  <br><sub>Offline demo (real Hub snapshot, 8 Dec 2026): the recommendation card explains its own reasoning.</sub>
+       alt="HF Model Finder: the sidebar with the task, an optional Hugging Face token box for live data, and the constraints, next to the recommendation card for deepseek-ai/DeepSeek-V3.2 with its composite score, drivers, comparison with the runner-up, robustness check and caveats">
+  <br><sub>Offline demo (real Hub snapshot, 8 Dec 2026): the recommendation card explains its own reasoning. Paste your own Hugging Face token in the sidebar to switch to live data for any task.</sub>
 </p>
 
 > [!TIP]

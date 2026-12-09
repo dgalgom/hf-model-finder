@@ -165,7 +165,7 @@ server <- function(input, output, session) {
       return(tagList(
         passwordInput("hf_token", "Your Hugging Face token (optional)", placeholder = "hf_..."),
         actionButton("hf_connect", if (DEMO_MODE) "Use live data with my token" else "Use my token", class = "btn-outline-primary btn-sm w-100"),
-        p(class = "fine", "A read-only or fine-grained token from ", tags$a(href = "https://huggingface.co/settings/tokens", target = "_blank", rel = "noopener", "huggingface.co/settings/tokens"),
+        p(class = "fine", "A read-only or fine-grained token from ", tags$a(href = "https://huggingface.co/settings/tokens", target = "_blank", rel = "noopener", .noWS = "after", "huggingface.co/settings/tokens"),
           ". It stays in this session's memory only and is never stored, cached or logged. See Privacy & terms.")))
     }
     tagList(
