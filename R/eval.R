@@ -165,8 +165,12 @@ parse_eval_response <- function(task, v) {
 }
 
 # POST transport: list(url, body) specs -> list(ok, status, value, error, seconds).
-live_post_many <- function(specs) {
-  tok <- Sys.getenv("HF_TOKEN")
+# The app always passes `token` explicitly (the visitor's own in "byo" mode, the
+# server's in "server" mode, see eval_access.R); an explicit NULL or "" sends no
+# token and never falls back to HF_TOKEN. The default serves command-line use
+# (tests/live/smoke_live.R). The token is never cached or returned.
+live_post_many <- function(specs, token = Sys.getenv("HF_TOKEN")) {
+  tok <- token %||% ""
   reqs <- lapply(specs, function(s) {
     r <- httr2::request(s$url) |>
       httr2::req_body_json(s$body, auto_unbox = TRUE, digits = NA) |>

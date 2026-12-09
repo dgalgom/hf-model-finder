@@ -22,14 +22,26 @@ confidence_badge <- function(level) {
 }
 
 # Shortcut buttons under the verdict, so the analysis tabs are discoverable.
-deeper_bar <- function(pick_id, eval_ok) {
+deeper_bar <- function(pick_id, eval_ok, eval_why = "not available for this task") {
   htmltools::div(class = "deeper",
     htmltools::span(class = "deeper-label", "Go deeper:"),
     shiny::actionButton("quick_lineage", "Map lineage and verify weights", class = "btn-sm btn-outline-dark",
                         title = paste("Maps the family of", pick_id, "(Lineage tab); weight verification is one click from there.")),
-    shiny::actionButton("quick_eval", if (eval_ok) "Evaluate on your data" else "Evaluate on your data (not available for this task)",
-                        class = "btn-sm btn-outline-dark", disabled = if (!eval_ok) NA),
+    shiny::actionButton("quick_eval", if (eval_ok) "Evaluate on your data" else sprintf("Evaluate on your data (%s)", eval_why),
+                        class = "btn-sm btn-outline-dark", disabled = if (!eval_ok) TRUE),
     shiny::actionButton("quick_ranking", "Full ranking and score breakdown", class = "btn-sm btn-outline-dark"))
+}
+
+# Step "3. Run" of the evaluation tab: who pays depends on HFMF_EVAL_MODE (R/eval_access.R).
+eval_run_controls <- function(mode, limits = eval_limits()) {
+  if (identical(mode, "byo")) return(htmltools::tagList(
+    shiny::passwordInput("eval_token", "Your Hugging Face token", placeholder = "hf_..."),
+    htmltools::p(class = "fine", "A fine-grained token with the 'Make calls to Inference Providers' permission. It is used only for your run in this browser session and is not stored, cached or logged."),
+    shiny::checkboxInput("eval_consent", "I understand this sends my examples to Inference Providers using my token, and usage is billed to my Hugging Face account.", FALSE)))
+  htmltools::tagList(
+    shiny::checkboxInput("eval_consent", "I understand this sends my examples to Inference Providers using the server's HF_TOKEN, and usage is billed to that account.", FALSE),
+    if (identical(mode, "server")) htmltools::p(class = "fine",
+      sprintf("Limits on this server: %d run(s) per session and %d per hour in total.", limits$per_session, limits$per_hour)))
 }
 
 verdict_card <- function(v, res, eval_text = "", lineage = list(text = "", caveat = character())) {
@@ -210,7 +222,11 @@ method_panel <- function(res) {
     htmltools::tags$ul(
       htmltools::tags$li("Upload labelled examples (CSV) and compare up to 4 analysed models served by Inference Providers. Chat models run at temperature 0."),
       htmltools::tags$li("Metrics: accuracy and macro-F1 (labels); exact match, token F1 and ROUGE-L after normalising case, punctuation and articles (text); Spearman and Pearson correlation of cosine similarity with your scores (embeddings)."),
-      htmltools::tags$li("Results are shown next to the recommendation; with fewer than 30 examples, small differences are within noise.")),
+      htmltools::tags$li("Results are shown next to the recommendation; with fewer than 30 examples, small differences are within noise."),
+      htmltools::tags$li(sprintf("Access on this server: %s.", switch(eval_mode(),
+        off = "turned off (HFMF_EVAL_MODE=off, the default)",
+        byo = "each visitor uses their own Hugging Face token (HFMF_EVAL_MODE=byo)",
+        server = "runs use the server's token, with per-session and per-hour limits (HFMF_EVAL_MODE=server)")))),
     htmltools::h3("Lineage"),
     htmltools::tags$ul(
       htmltools::tags$li("Level 1: declared base models (base_model tags) and the most downloaded fine-tunes, adapters, merges and quantized copies."),

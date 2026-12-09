@@ -13,6 +13,8 @@ options(hfmf.app_dir = APP_DIR)
 if (!exists("run_pipeline")) for (f in list.files(file.path(APP_DIR, "R"), full.names = TRUE)) source(f)
 
 DEMO_MODE <- identical(Sys.getenv("HFMF_DEMO"), "1")
+EVAL_MODE <- eval_mode()           # off (default) | byo | server, see R/eval_access.R
+EVAL_RUNS <- eval_run_log()        # server-wide count of server-billed evaluation runs
 WORKERS <- as.integer(Sys.getenv("HFMF_WORKERS", "2"))
 CACHE_DIR <- Sys.getenv("HFMF_CACHE_DIR", file.path(tempdir(), "hfmf-cache"))
 TASKS <- load_tasks(APP_DIR)
@@ -45,7 +47,8 @@ bg_job <- function(what, args, app_dir, cache_dir, demo) {
     weights = env$verify_lineage_weights(args$lin, client,
                 fetch = if (env$fake_weights_enabled()) env$fake_range_fetcher() else env$http_range_fetcher, rows = args$rows),
     eval    = env$run_evaluation(args$models, args$task, args$data, args$opts,
-                post_many = if (env$fake_eval_enabled()) env$fake_post_many(args$data) else env$live_post_many),
+                post_many = if (env$fake_eval_enabled()) env$fake_post_many(args$data)
+                            else function(specs) env$live_post_many(specs, token = args$token)),
     stop("unknown job ", what))
 }
 # Detach from the app environment so the background worker receives only the
@@ -232,7 +235,8 @@ server <- function(input, output, session) {
     et <- if (!is.null(v) && !is.null(ev) && identical(ev$task, r$task)) eval_alignment(ev, v$pick$id) else ""
     tagList(
       verdict_card(v, r, eval_text = et, lineage = lineage_pick_text(lineage(), if (!is.null(v)) v$pick$id else NA)),
-      if (!is.null(v)) deeper_bar(v$pick$id, eval_supported(r$task)))
+      if (!is.null(v)) deeper_bar(v$pick$id, eval_supported(r$task) && (EVAL_MODE != "off" || fake_eval_enabled()),
+                                  if (!eval_supported(r$task)) "not available for this task" else "turned off on this server"))
   })
 
   # "Go deeper" shortcuts: open the right tab (and start lineage mapping for the pick).
@@ -274,6 +278,11 @@ server <- function(input, output, session) {
       return(div(class = "panelnote", p(strong("Own-data evaluation is not available for this task yet. "),
         "It currently supports text generation, image-text-to-text (text prompts), text and zero-shot classification, summarization, translation, and embeddings/sentence similarity.")))
     }
+    if (EVAL_MODE == "off" && !fake_eval_enabled()) {
+      return(div(class = "panelnote", p(strong("Own-data evaluation is turned off on this server. "),
+        "It sends your examples to Hugging Face Inference Providers, which bill a Hugging Face account, so public deployments leave it off. ",
+        "To use it, run the app yourself with ", code("HFMF_EVAL_MODE=byo"), " and your own token (see the README).")))
+    }
     spec <- EVAL_TASKS[[r$task]]
     routes <- lapply(seq_len(nrow(v$ranked)), function(i) eval_route(v$ranked[i, ], r$task))
     ok <- vapply(routes, function(x) isTRUE(x$ok), logical(1))
@@ -306,7 +315,7 @@ server <- function(input, output, session) {
           else checkboxGroupInput("eval_models", NULL, choices = choices, selected = default),
           p(class = "fine", unavailable),
           h4(class = "usehead", "3. Run"),
-          checkboxInput("eval_consent", "I understand this sends my examples to Inference Providers using the server's HF_TOKEN, and usage is billed to that account.", FALSE),
+          eval_run_controls(EVAL_MODE),
           if (!live_ok) p(class = "snipnote", "The offline demo cannot call real models. Run the app with live data to evaluate.")
           else actionButton("eval_go", "Run evaluation", class = "btn-primary"),
           uiOutput("eval_cost")))
@@ -333,18 +342,23 @@ server <- function(input, output, session) {
     p(class = "fine", sprintf("This run makes about %d API calls (%d rows x %d models).", calls, n, m))
   })
 
+  eval_session_runs <- 0L  # server-mode runs started in this browser session
   observeEvent(input$eval_go, {
     d <- eval_data()
     if (length(d$errors)) { eval_msg(d$errors); return() }
     if (!isTRUE(input$eval_consent)) { eval_msg("Tick the confirmation box first."); return() }
     models <- utils::head(input$eval_models, EVAL$max_models)
     if (!length(models)) { eval_msg("Select at least one model."); return() }
-    if (!DEMO_MODE && !nzchar(Sys.getenv("HF_TOKEN")) && !fake_eval_enabled()) {
-      eval_msg("HF_TOKEN is not set on the server. Set a fine-grained token with 'Make calls to Inference Providers' permission and restart."); return()
+    acc <- eval_access(EVAL_MODE, user_token = input$eval_token %||% "", session_runs = eval_session_runs,
+                       recent_runs = EVAL_RUNS$recent(), fake = fake_eval_enabled())
+    if (!acc$ok) { eval_msg(acc$message); return() }
+    if (EVAL_MODE == "server" && !fake_eval_enabled()) {
+      eval_session_runs <<- eval_session_runs + 1L
+      EVAL_RUNS$add()
     }
     eval_msg(NULL)
     opts <- list(answer_only = isTRUE(input$eval_answer_only), max_new_tokens = input$eval_tokens %||% EVAL$max_new_tokens)
-    run_bg("eval", list(models = models, task = result()$task, data = d$data, opts = opts), "eval_go", "Evaluating\u2026",
+    run_bg("eval", list(models = models, task = result()$task, data = d$data, opts = opts, token = acc$token), "eval_go", "Evaluating\u2026",
            on_ok = function(ev) eval_result(ev), on_err = function(m) eval_msg(paste("Evaluation failed:", m)))
   })
 
