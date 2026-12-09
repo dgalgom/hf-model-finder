@@ -35,7 +35,8 @@ privacy_notice <- function(eval_mode = "off", cache_hours = cache_ttl_hours(), i
         "It is held in your session's memory and is not stored, cached or logged; usage is billed to your account.")),
       if (eval_mode == "server") li("Evaluation runs use this server's Hugging Face token and are billed to its account."),
       li(paste("The app itself sets no cookies and uses no analytics or tracking. Fonts and scripts are served by this app,",
-        "so your browser does not contact third parties. The hosting platform may set technical cookies and keep",
+        "so it makes your browser contact no third parties. The hosting platform may add its own assets",
+        "(such as its logo), set technical cookies and keep",
         "standard access logs (such as IP addresses); see its own privacy policy."))),
     htmltools::h4("Recommendations and licences"),
     htmltools::tags$ul(

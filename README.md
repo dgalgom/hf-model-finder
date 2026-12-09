@@ -4,6 +4,9 @@
 
 **Find, rank and justify the best public Hugging Face model for your task, with reasoning you can audit.**
 
+**[▶ Try the live demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/)** (runs on a real Hub snapshot, no sign-in needed)
+
+[![Live demo](https://img.shields.io/badge/live%20demo-Posit%20Connect%20Cloud-447099?logo=posit&logoColor=white)](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/)
 [![R >= 4.1](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3?logo=r&logoColor=white)](https://www.r-project.org/)
 [![Shiny](https://img.shields.io/badge/built%20with-Shiny-1f65cc?logo=rstudioide&logoColor=white)](https://shiny.posit.co/)
 [![Hugging Face Hub](https://img.shields.io/badge/data-Hugging%20Face%20Hub-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/models)
@@ -342,7 +345,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
   Never put them in this folder.
 - **Ignored files:** `.Renviron`, `.env` and `*.env` are listed in [`.gitignore`](.gitignore) and [`.dockerignore`](.dockerignore), so they are never committed or copied into a Docker image.
 - **Evaluation billing:** *Evaluate on your data* is off by default (`HFMF_EVAL_MODE=off`). For a public deployment that offers it, use `byo` so each visitor pays with their own token. Their token is used only for that run, and is never written to the shared cache, logs or results.
-- **Privacy notice:** a **Privacy & terms** link in the sidebar explains what is sent where, and adapts to the evaluation mode. The app sets no cookies, has no analytics, and serves its own fonts (no Google Fonts), so visitors' browsers contact no third party. Uploaded CSVs are deleted when the visitor's session ends. The notice is a starting point, not legal advice: set `HFMF_OPERATOR` and `HFMF_CONTACT`, and have it reviewed for your jurisdiction before offering the app to clients.
+- **Privacy notice:** a **Privacy & terms** link in the sidebar explains what is sent where, and adapts to the evaluation mode. The app sets no cookies, has no analytics, and serves its own fonts (no Google Fonts), so the app itself makes visitors' browsers contact no third party. The hosting platform may add its own assets: on Posit Connect Cloud, the browser loads a Posit logo from Posit's CDN. Uploaded CSVs are deleted when the visitor's session ends. The notice is a starting point, not legal advice: set `HFMF_OPERATOR` and `HFMF_CONTACT`, and have it reviewed for your jurisdiction before offering the app to clients.
 - **Least privilege:**
   - Use a **fine-grained** Hugging Face token. Add the *Make calls to Inference Providers* permission only if you use evaluation or hosted snippets.
   - Use a GitHub fine-grained token with **public repositories only and no permissions**.
@@ -352,7 +355,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 
 | Target | How |
 |---|---|
-| **Posit Connect Cloud** | Publish straight from this GitHub repository: **Publish → Shiny →** this repo, branch `main`, primary file `app.R`. The committed `manifest.json` pins R and every package version. Add `HFMF_DEMO=1` under the content's **Variables** for an offline showcase, or leave it out for live Hub searches (optionally with a read-only `HF_TOKEN` there). Leave `HFMF_EVAL_MODE` unset (`off`) or use `byo`. After changing dependencies, run `Rscript deploy/write-manifest.R` and commit the new `manifest.json`. |
+| **Posit Connect Cloud** | [Live demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/). Publish straight from this GitHub repository: **Publish → Shiny →** this repo, branch `main`, primary file `app.R`. The committed `manifest.json` pins R and every package version. Add `HFMF_DEMO=1` under the content's **Variables** for an offline showcase, or leave it out for live Hub searches (optionally with a read-only `HF_TOKEN` there). Leave `HFMF_EVAL_MODE` unset (`off`) or use `byo`. After changing dependencies, run `Rscript deploy/write-manifest.R` and commit the new `manifest.json`. |
 | **Posit Connect** | Set `HFMF_EVAL_MODE=server` only if access is restricted to logged-in users. `rsconnect::deployApp("hf-model-finder", envVars = c("HF_TOKEN", "GITHUB_PAT", "HFMF_EVAL_MODE"))` copies the values from your current R session to the server's encrypted Vars; they are not stored in the bundle. Scale with more instances or workers; the disk cache is per instance. |
 | **Docker / HF Spaces** | `docker build -t hf-model-finder .` then `docker run --env-file /path/outside/repo/hfmf.env -p 7860:7860 hf-model-finder`. Pass the token at run time only. On a Space (Docker SDK), add `HF_TOKEN` as a **Secret** in its settings, and set `HFMF_EVAL_MODE=byo` if the public Space should offer evaluation. Mount `/data` for a persistent cache. |
 | **ShinyProxy / own server** | Use the same Docker image. |
@@ -373,13 +376,13 @@ This repository contains **no credentials**. Tokens are read only at run time wi
   - Search and verdict for *text-generation*: 254 candidates, 30 analysed, 90 requests in about 7 s.
   - Lineage of `Qwen/Qwen3-8B`: 13 links.
   - Weight verification: `unsloth/Qwen3-8B` identified as an identical copy; fine-tunes and merges as related.
+- **Posit Connect Cloud (9 Dec 2026):** the [published demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/) checked in headless Chromium. It opens a WebSocket, finishes a search in about 4 s, and renders every tab without errors. The evaluation tab shows that evaluation is off, the self-hosted font loads, and no cookies are set.
 - **Evaluation access modes:** `off`, `byo` and `server`, checked in the browser with the developer fake transport.
 
 **Not yet verified**
 - **GitHub stars, live:** the test sandbox could not reach the GitHub API for third-party repositories. The app treated the signal as missing, as designed.
 - **Billed evaluation calls:** not run live, to avoid charges. The request path is covered by tests with mocked responses, and `smoke_live.R --eval-model <id>` runs 6 tiny billed requests if you want to check it.
 - **Docker on a real host:** the image is built and smoke-tested in CI only (demo mode); it has not yet run against the live Hub or on Hugging Face Spaces.
-- **Posit Connect Cloud:** `manifest.json` was generated with rsconnect 1.12.0 from the R 4.5.3 library that passes the full test suite, but the app has not yet been published there.
 
 **Known limits**
 - **What signals measure:** adoption and published evidence, not fitness for *your* data. For a decision that matters, shortlist the top 2–3 models and evaluate them on a sample of your own task.

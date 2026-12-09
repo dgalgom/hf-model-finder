@@ -25,7 +25,7 @@ if (is.null(getOption("repos")) || identical(unname(getOption("repos")["CRAN"]),
 # add rsconnect itself as a dependency).
 files <- system2("git", "ls-files", stdout = TRUE)
 if (!length(files)) stop("`git ls-files` returned nothing.", call. = FALSE)
-files <- files[!grepl("^(tests|deploy|docs|\\.github)/", files)]
+files <- files[!grepl("^(tests|deploy|docs|\\.github)/", files) & files != "manifest.json"]
 
 rsconnect::writeManifest(appDir = ".", appFiles = files, appPrimaryDoc = "app.R")
 
