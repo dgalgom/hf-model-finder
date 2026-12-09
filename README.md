@@ -361,6 +361,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 <details>
 <summary><b>Tested environment</b></summary>
 
+- **CI:** the test suite runs on every push on the current and previous R releases (R 4.6.2 and 4.5.3 in December 2026, with shiny 1.15.0, httr2 1.3.0 and promises 1.5.0), and the Docker image is built and started in demo mode.
 - **R and packages:** tested with R 4.4.3, shiny 1.14.0, bslib 0.12.0, httr2 1.3.0, DT 0.34.0, future 1.83.0, promises 1.5.0 and cachem 1.1.0 (full test suite, live smoke test). Earlier also with R 4.3.3, shiny 1.8.0, bslib 0.6.1, httr2 1.0.0, DT 0.31, future 1.33.1, promises 1.2.1 and cachem 1.0.8.
 - **Layout:** also checked in a headless browser with shiny 1.10.0 + bslib 0.8.0.
 - **promises:** the app now requires promises >= 1.3.3 for background searches, and falls back to synchronous mode with older versions.

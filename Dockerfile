@@ -1,6 +1,8 @@
 # Container image for any Docker host, including Hugging Face Spaces (Docker SDK,
-# which expects port 7860). NOTE: not built or tested in the development sandbox.
-FROM rocker/r-ver:4.4.1
+# which expects port 7860). Built and smoke-tested by .github/workflows/ci.yml.
+# Keep the R version in step with CI. Older rocker tags install from a frozen CRAN
+# snapshot (4.4.1: October 2024), too old for background searches.
+FROM rocker/r-ver:4.6.2
 
 ENV LANG=C.UTF-8 \
     HFMF_CACHE_DIR=/data/hfmf-cache \
@@ -11,6 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN Rscript -e 'install.packages(c("shiny","bslib","httr2","curl","jsonlite","cachem","rlang","htmltools","DT","future","promises","testthat"))'
+# Fail the build if the snapshot is too old for background searches (see app.R).
+RUN Rscript -e 'v <- packageVersion("promises"); if (v < "1.3.3") stop("promises ", v, " < 1.3.3: background searches would be disabled")'
 # Optional: lets the test suite also check generated Python snippets
 # RUN apt-get update && apt-get install -y python3-pip && pip3 install --break-system-packages huggingface_hub transformers
 

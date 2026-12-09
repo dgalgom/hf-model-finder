@@ -78,6 +78,8 @@ test_that("GitHub repo detection needs affinity with the model", {
 })
 
 test_that("parallel batches work with the installed httr2 (pool was removed after 1.0.x)", {
+  # httr2 1.0.x cannot mock parallel requests; without this the test would hit the network.
+  skip_if_not("mock" %in% names(formals(httr2::req_perform_parallel)), "httr2 < 1.1 cannot mock parallel requests")
   httr2::local_mocked_responses(function(req) {
     if (grepl("missing", req$url)) return(httr2::response(404L))
     httr2::response_json(body = list(url = req$url))
