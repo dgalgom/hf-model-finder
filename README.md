@@ -24,6 +24,12 @@
 
 HF Model Finder is an **R Shiny app** that searches the Hugging Face Hub for the public models available for a task. It ranks them on several evidence signals and keeps only models whose licences allow **commercial use** and that are suitable for **English**. It then gives a **transparent, rules-based recommendation** (no LLM in the loop) and explains it.
 
+<p align="center">
+  <img src="docs/img/recommendation.png" width="900"
+       alt="HF Model Finder: the sidebar with task and constraints, and the recommendation card for deepseek-ai/DeepSeek-V3.2 with its composite score, drivers, comparison with the runner-up, robustness check and caveats">
+  <br><sub>Offline demo (real Hub snapshot, 8 Dec 2026): the recommendation card explains its own reasoning.</sub>
+</p>
+
 > [!TIP]
 > No network or token? Run the **offline demo**: a real snapshot of Hub data for *Text Generation* ships in [`demo/`](demo/PROVENANCE.md).
 
@@ -128,6 +134,12 @@ flowchart LR
 
 All thresholds are in [`R/config.R`](R/config.R), the single source of truth, and are listed on the app's **Method & sources** tab.
 
+<p align="center">
+  <img src="docs/img/score-breakdown.png" width="800"
+       alt="Score breakdown: one stacked bar per model, each segment a signal's weighted contribution, hatched segments for missing evidence">
+  <br><sub>Score breakdown: each bar segment is one signal's weighted contribution; hatched segments are missing evidence.</sub>
+</p>
+
 | Default weights | |
 |---|---|
 | Benchmark leaderboards | 0.25 |
@@ -204,6 +216,12 @@ The **Lineage** tab maps any model's family. It starts from the recommended mode
 >
 > It also correctly recognises Molmo2-8B as a multimodal model built on the same backbone, and `mergekit-105` as having a changed vocabulary.
 
+<p align="center">
+  <img src="docs/img/lineage.png" width="800"
+       alt="Lineage map of Qwen/Qwen3-8B: base model, fine-tunes, adapters, merges and quantized copies, with inconsistent links highlighted in orange">
+  <br><sub>Lineage of Qwen/Qwen3-8B (demo data): orange links have metadata that contradicts the declared relation.</sub>
+</p>
+
 **Limits:** level 3 checks declared links; it doesn't yet search for undeclared relatives. Weight distance shows relatedness, not quality. Some multimodal wrappers aren't compared automatically, because their tensor names differ.
 
 ### 🧑‍💻 Use the recommended model: code snippets
@@ -215,6 +233,11 @@ Under the recommendation, **Use this model in your pipeline** generates ready-to
 - **Where it runs:** Hugging Face API (hosted) or your own machine (local).
 
 **Copy code** copies the snippet; **Download** saves it as a `.py` or `.R` file.
+
+<p align="center">
+  <img src="docs/img/snippet.png" width="760"
+       alt="Code snippet panel: model, language and run-on selectors, with generated Python code calling the model through Hugging Face Inference Providers">
+</p>
 
 **Hosted** uses Hugging Face Inference Providers.
 - It is offered only when the Hub reports the model as served by at least one provider (`inference = "warm"`) and the task is in the providers' task list. Otherwise the app explains why and shows local code.
@@ -276,6 +299,8 @@ data/licenses.csv     Hub licence identifiers -> commercial-use class
 demo/                 offline snapshot + PROVENANCE.md + build script
 www/app.css           app styles
 www/fonts/            self-hosted Schibsted Grotesk (SIL OFL 1.1)
+docs/img/             README screenshots (offline demo)
+deploy/hf-space/      Hugging Face Space (Docker) wrapper: builds this repo at a pinned commit
 tests/testthat/       unit and integration tests
 tests/python/         semantic checker for generated Python snippets
 tests/live/           optional smoke test against the live Hub
@@ -330,8 +355,8 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 | **ShinyProxy / own server** | Use the same Docker image. |
 | **shinyapps.io** | Not recommended: it offers no environment-variable management (rsconnect's `envVars` is Connect-only). The only route is shipping a `.Renviron` inside the bundle, which puts the token on their servers as a file. If you do it, use a dedicated token with the smallest permissions and a spending limit. |
 
-> [!WARNING]
-> The Dockerfile has not been built or tested yet. Its build step runs the test suite and fails if any test fails.
+> [!NOTE]
+> CI builds the Docker image on every push, runs the test suite inside the build, and starts the container in demo mode to check that it serves the app with background searches enabled.
 
 ## ✅ What was verified, and known limits
 
@@ -350,7 +375,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 **Not yet verified**
 - **GitHub stars, live:** the test sandbox could not reach the GitHub API for third-party repositories. The app treated the signal as missing, as designed.
 - **Billed evaluation calls:** not run live, to avoid charges. The request path is covered by tests with mocked responses, and `smoke_live.R --eval-model <id>` runs 6 tiny billed requests if you want to check it.
-- **Docker:** the Dockerfile has not been built.
+- **Docker on a real host:** the image is built and smoke-tested in CI only (demo mode); it has not yet run against the live Hub or on Hugging Face Spaces.
 
 **Known limits**
 - **What signals measure:** adoption and published evidence, not fitness for *your* data. For a decision that matters, shortlist the top 2–3 models and evaluate them on a sample of your own task.
