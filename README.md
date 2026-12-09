@@ -7,7 +7,7 @@
 [![R >= 4.1](https://img.shields.io/badge/R-%E2%89%A5%204.1-276DC3?logo=r&logoColor=white)](https://www.r-project.org/)
 [![Shiny](https://img.shields.io/badge/built%20with-Shiny-1f65cc?logo=rstudioide&logoColor=white)](https://shiny.posit.co/)
 [![Hugging Face Hub](https://img.shields.io/badge/data-Hugging%20Face%20Hub-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/models)
-[![Docker](https://img.shields.io/badge/deploy-Docker%20%7C%20HF%20Spaces-2496ED?logo=docker&logoColor=white)](#-deployment)
+[![Deploy](https://img.shields.io/badge/deploy-Docker%20%7C%20Posit%20Connect-2496ED?logo=docker&logoColor=white)](#-deployment)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 [Quick start](#-quick-start) •
@@ -301,6 +301,8 @@ www/app.css           app styles
 www/fonts/            self-hosted Schibsted Grotesk (SIL OFL 1.1)
 docs/img/             README screenshots (offline demo)
 deploy/hf-space/      Hugging Face Space (Docker) wrapper: builds this repo at a pinned commit
+deploy/write-manifest.R  regenerates manifest.json (Posit Connect Cloud) from git-tracked files
+manifest.json         R and package versions for Posit Connect Cloud
 tests/testthat/       unit and integration tests
 tests/python/         semantic checker for generated Python snippets
 tests/live/           optional smoke test against the live Hub
@@ -350,6 +352,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 
 | Target | How |
 |---|---|
+| **Posit Connect Cloud** | Publish straight from this GitHub repository: **Publish → Shiny →** this repo, branch `main`, primary file `app.R`. The committed `manifest.json` pins R and every package version. Add `HFMF_DEMO=1` under the content's **Variables** for an offline showcase, or leave it out for live Hub searches (optionally with a read-only `HF_TOKEN` there). Leave `HFMF_EVAL_MODE` unset (`off`) or use `byo`. After changing dependencies, run `Rscript deploy/write-manifest.R` and commit the new `manifest.json`. |
 | **Posit Connect** | Set `HFMF_EVAL_MODE=server` only if access is restricted to logged-in users. `rsconnect::deployApp("hf-model-finder", envVars = c("HF_TOKEN", "GITHUB_PAT", "HFMF_EVAL_MODE"))` copies the values from your current R session to the server's encrypted Vars; they are not stored in the bundle. Scale with more instances or workers; the disk cache is per instance. |
 | **Docker / HF Spaces** | `docker build -t hf-model-finder .` then `docker run --env-file /path/outside/repo/hfmf.env -p 7860:7860 hf-model-finder`. Pass the token at run time only. On a Space (Docker SDK), add `HF_TOKEN` as a **Secret** in its settings, and set `HFMF_EVAL_MODE=byo` if the public Space should offer evaluation. Mount `/data` for a persistent cache. |
 | **ShinyProxy / own server** | Use the same Docker image. |
@@ -376,6 +379,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 - **GitHub stars, live:** the test sandbox could not reach the GitHub API for third-party repositories. The app treated the signal as missing, as designed.
 - **Billed evaluation calls:** not run live, to avoid charges. The request path is covered by tests with mocked responses, and `smoke_live.R --eval-model <id>` runs 6 tiny billed requests if you want to check it.
 - **Docker on a real host:** the image is built and smoke-tested in CI only (demo mode); it has not yet run against the live Hub or on Hugging Face Spaces.
+- **Posit Connect Cloud:** `manifest.json` was generated with rsconnect 1.12.0 from the R 4.5.3 library that passes the full test suite, but the app has not yet been published there.
 
 **Known limits**
 - **What signals measure:** adoption and published evidence, not fitness for *your* data. For a decision that matters, shortlist the top 2–3 models and evaluate them on a sample of your own task.
