@@ -1516,7 +1516,7 @@
       "checksum": "457c1e2caf11692483ffad3f17228a0a"
     },
     "R/eval_access.R": {
-      "checksum": "2aef83cf3f6f47cc73e57324d8b68dfb"
+      "checksum": "4a05b76845a934475a751400a204bb05"
     },
     "R/github.R": {
       "checksum": "8510e5e89cbafd6d46c67122973d477a"
@@ -1561,10 +1561,10 @@
       "checksum": "765da1e96ed0af0219ea2e6c61d6b41a"
     },
     "README.md": {
-      "checksum": "6792734161a15855fa14b379b94e8324"
+      "checksum": "a8ab39e522cabba5d1cbb234ce992ef3"
     },
     "app.R": {
-      "checksum": "39a7fcc09ef0f3a1b81defac4a2f0b07"
+      "checksum": "6b7d0cabb33e0fe7fb193fef59a50ba1"
     },
     "data/licenses.csv": {
       "checksum": "9e8e8df3c86839a9c2be4de8bf05d4fb"

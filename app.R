@@ -1,7 +1,7 @@
 # HF Model Finder - rank public Hugging Face models for a task and recommend one.
 # Run locally:  shiny::runApp()            (live Hugging Face data)
 # Demo offline: HFMF_DEMO=1 R -e 'shiny::runApp()'
-# See README.md for configuration and deployment.
+# See docs/DEPLOYMENT.md for configuration and deployment.
 
 library(shiny)
 library(bslib)
@@ -361,7 +361,7 @@ server <- function(input, output, session) {
     if (EVAL_MODE == "off" && !fake_eval_enabled()) {
       return(div(class = "panelnote", p(strong("Own-data evaluation is turned off on this server. "),
         "It sends your examples to Hugging Face Inference Providers, which bill a Hugging Face account, so public deployments leave it off. ",
-        "To use it, run the app yourself with ", code("HFMF_EVAL_MODE=byo"), " and your own token (see the README).")))
+        "To use it, run the app yourself with ", code("HFMF_EVAL_MODE=byo"), " and your own token (see docs/DEPLOYMENT.md in the project repository).")))
     }
     spec <- EVAL_TASKS[[r$task]]
     routes <- lapply(seq_len(nrow(v$ranked)), function(i) eval_route(v$ranked[i, ], r$task))

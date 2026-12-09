@@ -47,7 +47,7 @@ eval_access <- function(mode, user_token = "", server_token = Sys.getenv("HF_TOK
   # token is still checked (and then unused) so that the form can be tested.
   if (isTRUE(fake) && mode != "byo") return(allow(""))
   switch(mode,
-    off = deny("Evaluation is turned off on this server. Run the app yourself with HFMF_EVAL_MODE=byo to use your own token (see the README)."),
+    off = deny("Evaluation is turned off on this server. Run the app yourself with HFMF_EVAL_MODE=byo to use your own token (see docs/DEPLOYMENT.md in the project repository)."),
     byo = {
       tok <- trimws(user_token %||% "")
       if (!nzchar(tok)) return(deny("Paste your Hugging Face token first."))
