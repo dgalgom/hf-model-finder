@@ -1,0 +1,84 @@
+id,class,note
+apache-2.0,permissive,Commercial use allowed; keep notices; patent grant
+mit,permissive,Commercial use allowed; keep notice
+bsd,permissive,Commercial use allowed; keep notice
+bsd-2-clause,permissive,Commercial use allowed; keep notice
+bsd-3-clause,permissive,Commercial use allowed; keep notice
+bsd-3-clause-clear,permissive,Commercial use allowed; no patent grant
+isc,permissive,Commercial use allowed; keep notice
+unlicense,permissive,Public-domain dedication
+zlib,permissive,Commercial use allowed
+cc0-1.0,permissive,Public-domain dedication
+pddl,permissive,Public-domain dedication (data)
+wtfpl,permissive,Commercial use allowed
+cc-by-2.0,permissive,Commercial use allowed with attribution
+cc-by-2.5,permissive,Commercial use allowed with attribution
+cc-by-3.0,permissive,Commercial use allowed with attribution
+cc-by-4.0,permissive,Commercial use allowed with attribution
+odc-by,permissive,Commercial use allowed with attribution (data)
+cdla-permissive-1.0,permissive,Commercial use allowed (data)
+cdla-permissive-2.0,permissive,Commercial use allowed (data)
+afl-3.0,permissive,Commercial use allowed
+artistic-2.0,permissive,Commercial use allowed
+bsl-1.0,permissive,Commercial use allowed
+ecl-2.0,permissive,Commercial use allowed
+postgresql,permissive,Commercial use allowed
+ncsa,permissive,Commercial use allowed
+ms-pl,permissive,Commercial use allowed
+etalab-2.0,permissive,Commercial use allowed with attribution
+cc-by-sa-3.0,copyleft,Commercial use allowed; derivatives must be share-alike
+cc-by-sa-4.0,copyleft,Commercial use allowed; derivatives must be share-alike
+gpl,copyleft,Commercial use allowed; copyleft obligations on distribution
+gpl-2.0,copyleft,Commercial use allowed; copyleft obligations on distribution
+gpl-3.0,copyleft,Commercial use allowed; copyleft obligations on distribution
+agpl-3.0,copyleft,Commercial use allowed; copyleft also applies to network use
+lgpl,copyleft,Commercial use allowed; weak copyleft
+lgpl-2.1,copyleft,Commercial use allowed; weak copyleft
+lgpl-3.0,copyleft,Commercial use allowed; weak copyleft
+lgpl-lr,copyleft,Commercial use allowed; weak copyleft (linguistic resources)
+mpl-2.0,copyleft,Commercial use allowed; file-level copyleft
+epl-1.0,copyleft,Commercial use allowed; weak copyleft
+epl-2.0,copyleft,Commercial use allowed; weak copyleft
+eupl-1.1,copyleft,Commercial use allowed; copyleft
+eupl-1.2,copyleft,Commercial use allowed; copyleft
+osl-3.0,copyleft,Commercial use allowed; copyleft
+gfdl,copyleft,Commercial use allowed; copyleft (documentation)
+odbl,copyleft,Commercial use allowed; share-alike (data)
+cdla-sharing-1.0,copyleft,Commercial use allowed; share-alike (data)
+lppl-1.3c,copyleft,Commercial use allowed; modified versions must be renamed
+ofl-1.1,copyleft,Commercial use allowed (fonts)
+openrail,conditional,Commercial use allowed subject to use-based restrictions
+openrail++,conditional,Commercial use allowed subject to use-based restrictions
+bigscience-openrail-m,conditional,Commercial use allowed subject to use-based restrictions
+creativeml-openrail-m,conditional,Commercial use allowed subject to use-based restrictions
+bigscience-bloom-rail-1.0,conditional,Commercial use allowed subject to use-based restrictions
+bigcode-openrail-m,conditional,Commercial use allowed subject to use-based restrictions
+llama2,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+llama3,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+llama3.1,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+llama3.2,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+llama3.3,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+llama4,conditional,Custom community licence: acceptable-use policy and user-scale threshold
+gemma,conditional,Custom terms of use with prohibited-use policy
+cc-by-nd-4.0,conditional,Commercial use allowed but no derivatives (no fine-tuning redistribution)
+cc-by-nc-2.0,non-commercial,Non-commercial only
+cc-by-nc-3.0,non-commercial,Non-commercial only
+cc-by-nc-4.0,non-commercial,Non-commercial only
+cc-by-nc-nd-3.0,non-commercial,Non-commercial only
+cc-by-nc-nd-4.0,non-commercial,Non-commercial only
+cc-by-nc-sa-2.0,non-commercial,Non-commercial only
+cc-by-nc-sa-3.0,non-commercial,Non-commercial only
+cc-by-nc-sa-4.0,non-commercial,Non-commercial only
+deepfloyd-if-license,non-commercial,Research licence
+fair-noncommercial-research-license,non-commercial,Non-commercial research only
+h-research,non-commercial,Research licence
+intel-research,non-commercial,Research licence
+apple-amlr,non-commercial,Research licence
+grok2-community,review,Custom licence; terms not classified here - read before commercial use
+openmdw-1.0,review,Not classified here - read before commercial use
+openmdw-1.1,review,Not classified here - read before commercial use
+c-uda,review,Data-use agreement - read before commercial use
+apple-ascl,review,Sample-code licence - read before commercial use
+cc,review,Creative Commons family without version or variant - check the exact licence
+other,review,Custom licence (see license_name / LICENSE file) - read before commercial use
+unknown,review,Licence unknown

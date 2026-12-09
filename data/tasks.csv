@@ -1,0 +1,58 @@
+id,label,modality,hidden
+text-classification,"Text Classification",nlp,FALSE
+token-classification,"Token Classification",nlp,FALSE
+table-question-answering,"Table Question Answering",nlp,FALSE
+question-answering,"Question Answering",nlp,FALSE
+zero-shot-classification,"Zero-Shot Classification",nlp,FALSE
+translation,"Translation",nlp,FALSE
+summarization,"Summarization",nlp,FALSE
+feature-extraction,"Feature Extraction",nlp,FALSE
+text-generation,"Text Generation",nlp,FALSE
+fill-mask,"Fill-Mask",nlp,FALSE
+sentence-similarity,"Sentence Similarity",nlp,FALSE
+text-to-speech,"Text-to-Speech",audio,FALSE
+text-to-audio,"Text-to-Audio",audio,FALSE
+automatic-speech-recognition,"Automatic Speech Recognition",audio,FALSE
+audio-to-audio,"Audio-to-Audio",audio,FALSE
+audio-classification,"Audio Classification",audio,FALSE
+audio-text-to-text,"Audio-Text-to-Text",multimodal,FALSE
+voice-activity-detection,"Voice Activity Detection",audio,FALSE
+depth-estimation,"Depth Estimation",cv,FALSE
+image-classification,"Image Classification",cv,FALSE
+object-detection,"Object Detection",cv,FALSE
+image-segmentation,"Image Segmentation",cv,FALSE
+text-to-image,"Text-to-Image",cv,FALSE
+image-to-text,"Image-to-Text",cv,FALSE
+image-to-image,"Image-to-Image",cv,FALSE
+image-to-video,"Image-to-Video",cv,FALSE
+unconditional-image-generation,"Unconditional Image Generation",cv,FALSE
+video-classification,"Video Classification",cv,FALSE
+reinforcement-learning,"Reinforcement Learning",rl,FALSE
+robotics,"Robotics",rl,FALSE
+tabular-classification,"Tabular Classification",tabular,FALSE
+tabular-regression,"Tabular Regression",tabular,FALSE
+tabular-to-text,"Tabular to Text",tabular,TRUE
+table-to-text,"Table to Text",nlp,TRUE
+multiple-choice,"Multiple Choice",nlp,TRUE
+text-ranking,"Text Ranking",nlp,FALSE
+text-retrieval,"Text Retrieval",nlp,TRUE
+time-series-forecasting,"Time Series Forecasting",tabular,FALSE
+text-to-video,"Text-to-Video",cv,FALSE
+image-text-to-text,"Image-Text-to-Text",multimodal,FALSE
+image-text-to-image,"Image-Text-to-Image",multimodal,FALSE
+image-text-to-video,"Image-Text-to-Video",multimodal,FALSE
+visual-question-answering,"Visual Question Answering",multimodal,FALSE
+document-question-answering,"Document Question Answering",multimodal,FALSE
+zero-shot-image-classification,"Zero-Shot Image Classification",cv,FALSE
+graph-ml,"Graph Machine Learning",other,FALSE
+mask-generation,"Mask Generation",cv,FALSE
+zero-shot-object-detection,"Zero-Shot Object Detection",cv,FALSE
+text-to-3d,"Text-to-3D",cv,FALSE
+image-to-3d,"Image-to-3D",cv,FALSE
+image-feature-extraction,"Image Feature Extraction",cv,FALSE
+video-text-to-text,"Video-Text-to-Text",multimodal,FALSE
+keypoint-detection,"Keypoint Detection",cv,FALSE
+visual-document-retrieval,"Visual Document Retrieval",multimodal,FALSE
+any-to-any,"Any-to-Any",multimodal,FALSE
+video-to-video,"Video-to-Video",cv,FALSE
+other,"Other",other,TRUE

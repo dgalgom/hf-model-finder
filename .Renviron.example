@@ -1,0 +1,23 @@
+# Template only: keep real values in your USER-level ~/.Renviron
+# (usethis::edit_r_environ()) or in your host's secret store, never in this folder.
+# One KEY=value per line, no quotes or spaces, and end the file with a newline.
+# Restart R after editing so the background workers see the new values.
+
+# Hugging Face fine-grained token. Without it the app still searches (lower quota);
+# with it: higher Hub quota, gated repos you have accepted, and "Evaluate on your
+# data" (needs the "Make calls to Inference Providers" permission; billed to you).
+# Create: https://huggingface.co/settings/tokens/new?tokenType=fineGrained
+HF_TOKEN=
+
+# GitHub fine-grained token, public repositories only, no permissions: raises GitHub's limit from 60 to 5,000 requests/hour.
+GITHUB_PAT=
+
+# Background R processes for searches (0 = run in the main process).
+HFMF_WORKERS=2
+
+# Shared cache location and lifetime. Use a persistent path in production.
+HFMF_CACHE_DIR=/tmp/hfmf-cache
+HFMF_CACHE_HOURS=6
+
+# 1 = offline demo using demo/fixtures.json
+HFMF_DEMO=0

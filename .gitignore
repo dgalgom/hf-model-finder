@@ -1,0 +1,28 @@
+# --- Secrets: never commit tokens (use ~/.Renviron or your host's secret store) ---
+.Renviron
+.env
+*.env
+.httr-oauth
+*.pem
+*.key
+
+# --- R session files ---
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj.user
+.Rproj.user/
+
+# --- Deployment / local artefacts ---
+rsconnect/
+hfmf-cache/
+
+# --- Python (snippet checker) ---
+__pycache__/
+*.pyc
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
