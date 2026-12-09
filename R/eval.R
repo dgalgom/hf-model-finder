@@ -177,8 +177,7 @@ live_post_many <- function(specs) {
     r
   })
   t0 <- Sys.time()
-  resps <- httr2::req_perform_parallel(reqs, pool = curl::new_pool(host_con = 4, total_con = 8),
-                                       on_error = "continue", progress = FALSE)
+  resps <- perform_parallel(reqs, per_host = 4L)
   secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   lapply(resps, function(resp) {
     r <- handle_response(resp, "json")

@@ -76,3 +76,18 @@ test_that("GitHub repo detection needs affinity with the model", {
   expect_true(is.na(extract_github_repo("see https://github.com/someone/unrelated", "acme/thing")))
   expect_true(is.na(extract_github_repo(NA, "acme/thing")))
 })
+
+test_that("parallel batches work with the installed httr2 (pool was removed after 1.0.x)", {
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("missing", req$url)) return(httr2::response(404L))
+    httr2::response_json(body = list(url = req$url))
+  })
+  specs <- list(list(url = paste0(HF_ENDPOINT, "/api/models/a/b")),
+                list(url = paste0(HF_ENDPOINT, "/api/models/missing")))
+  res <- live_transport_many(specs)
+  expect_length(res, 2)
+  expect_true(res[[1]]$ok)
+  expect_equal(res[[1]]$value$url, specs[[1]]$url)
+  expect_false(res[[2]]$ok)
+  expect_equal(res[[2]]$status, 404L)
+})

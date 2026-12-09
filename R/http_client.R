@@ -50,14 +50,24 @@ live_transport <- function(url, query = list(), type = "json") {
   handle_response(resp, type)
 }
 
+# Concurrent requests, compatible across httr2 versions. httr2 1.0.x takes a curl
+# `pool` (per-host and total limits); later versions replaced it with
+# `max_active` (total limit only), so there the total is capped at the per-host
+# limit, which keeps "at most `per_host` requests per host" true for both.
+perform_parallel <- function(reqs, per_host) {
+  if ("max_active" %in% names(formals(httr2::req_perform_parallel))) {
+    httr2::req_perform_parallel(reqs, on_error = "continue", progress = FALSE, max_active = per_host)
+  } else {
+    httr2::req_perform_parallel(reqs, pool = curl::new_pool(host_con = per_host, total_con = 2L * per_host),
+                                on_error = "continue", progress = FALSE)
+  }
+}
+
 # Batch of requests performed concurrently (at most 6 per host). Requests that
 # fail transiently are retried one by one with back-off via live_transport().
 live_transport_many <- function(specs) {
   reqs <- lapply(specs, function(s) build_request(s$url, s$query %||% list(), retry = FALSE))
-  resps <- httr2::req_perform_parallel(
-    reqs, pool = curl::new_pool(host_con = 6, total_con = 12),
-    on_error = "continue", progress = FALSE
-  )
+  resps <- perform_parallel(reqs, per_host = 6L)
   Map(function(resp, s) {
     res <- handle_response(resp, s$type %||% "json")
     if (!isTRUE(res$ok) && (is.na(res$status) || res$status %in% TRANSIENT_STATUS)) {
