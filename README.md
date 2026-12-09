@@ -59,7 +59,7 @@ Rscript -e 'shiny::runApp("hf-model-finder")'             # live data from huggi
 HFMF_DEMO=1 Rscript -e 'shiny::runApp("hf-model-finder")'  # offline demo, no network needed
 ```
 
-Optional: add tokens for higher rate limits and extra features. See [Configuration](#%EF%B8%8F-configuration) and [Security](#-security--secrets).
+Optional: add tokens for higher rate limits and extra features. See [Configuration](#%EF%B8%8F-configuration) and [Security](#-security--secrets). *Evaluate on your data* is **off by default**; turn it on with [`HFMF_EVAL_MODE`](#who-pays-evaluation-access-modes).
 
 ### Running the tests
 
@@ -70,7 +70,7 @@ cd hf-model-finder && Rscript tests/testthat.R
 The suite covers:
 - parsing, licences, filters, scoring and the verdict;
 - the HTTP cache;
-- code snippets, plus evaluation metrics and requests;
+- code snippets, plus evaluation metrics, requests and access modes (including checks that a visitor's token never leaks into results or falls back to the server's);
 - lineage checks, safetensors decoding and weight verdicts;
 - end-to-end runs on the demo data.
 
@@ -157,8 +157,21 @@ The **Evaluate on your data** tab runs shortlisted models on your own labelled e
 
 - **Results** appear in the tab and in an **"On your own data"** section of the recommendation, which says whether your data agrees with the recommendation.
 - **Downloads:** per-example outputs as CSV.
-- **Requirements:** the server needs `HF_TOKEN` with the *Make calls to Inference Providers* permission. Usage is billed to that account.
+- **Requirements:** a fine-grained Hugging Face token with the *Make calls to Inference Providers* permission. Whose token, and who pays, depends on the access mode below.
 - **Label names:** if a classifier returns label names that differ from yours (for example `LABEL_1`), the app warns that accuracy isn't meaningful until the labels are mapped.
+
+#### Who pays? Evaluation access modes
+
+Evaluation calls are billed to a Hugging Face account, so the server operator decides who pays with `HFMF_EVAL_MODE`:
+
+| Mode | Whose token | Who pays | Use it for |
+|---|---|---|---|
+| `off` **(default)** | none | nobody | Public deployments: the tab explains that evaluation is turned off |
+| `byo` | each visitor pastes their own token, used only for their run; never stored, cached or logged | the visitor | Public deployments that offer evaluation |
+| `server` | the server's `HF_TOKEN` | the server's account | Only behind a login (e.g. Posit Connect access control). Limited to `HFMF_EVAL_MAX_RUNS_PER_SESSION` runs per session (default 3) and `HFMF_EVAL_MAX_RUNS_PER_HOUR` per server process (default 20) |
+
+> [!IMPORTANT]
+> Never run a public deployment in `server` mode: every visitor's run would be billed to your account. For running the app on your own machine, `server` mode with your own `HF_TOKEN` is the simplest choice.
 
 ### 🌳 Lineage network (levels 1–3)
 
@@ -249,6 +262,7 @@ R/scoring.R           normalisation, composite, missing-evidence policy
 R/verdict.R           rules-based recommendation text
 R/snippets.R          R / Python code generator (hosted and local)
 R/eval.R              own-data evaluation: CSV checks, requests, metrics
+R/eval_access.R       evaluation access modes (off / byo / server) and run limits
 R/lineage.R           lineage network: levels 1-2
 R/weights.R           level 3: safetensors range reads, decoding, distances
 R/ui_components.R     verdict card, snippet panel, score breakdown chart, tables, detail view
@@ -271,10 +285,12 @@ Set these as **environment variables**. [`.Renviron.example`](.Renviron.example)
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `HF_TOKEN` | Raises the Hub quota (anonymous: 500 API requests / 5 min per IP; free account: 1,000). Gives access to gated repos you have accepted. Required for *Evaluate on your data*. | none |
+| `HF_TOKEN` | Raises the Hub quota (anonymous: 500 API requests / 5 min per IP; free account: 1,000). Gives access to gated repos you have accepted. Used for *Evaluate on your data* only in `server` mode. | none |
 | `GITHUB_PAT` | GitHub stars: 60 → 5,000 requests/hour (`GITHUB_TOKEN` is also read) | none |
 | `HFMF_WORKERS` | Background R processes for searches (`0` = synchronous) | `2` |
 | `HFMF_CACHE_DIR`, `HFMF_CACHE_HOURS` | Shared cache, used by all users and workers | tempdir, `6` h |
+| `HFMF_EVAL_MODE` | Who pays for *Evaluate on your data*: `off`, `byo` or `server` ([details](#who-pays-evaluation-access-modes)) | `off` |
+| `HFMF_EVAL_MAX_RUNS_PER_SESSION`, `HFMF_EVAL_MAX_RUNS_PER_HOUR` | Limits for `server` mode | `3`, `20` |
 | `HFMF_DEMO` | `1` = offline demo (evaluation and weight checks are disabled: they need live access) | `0` |
 | `HFMF_FAKE_EVAL`, `HFMF_FAKE_WEIGHTS` | Developer test mode with synthetic outputs, clearly bannered; never for real use | `0` |
 
@@ -295,6 +311,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 
   Never put them in this folder.
 - **Ignored files:** `.Renviron`, `.env` and `*.env` are listed in [`.gitignore`](.gitignore) and [`.dockerignore`](.dockerignore), so they are never committed or copied into a Docker image.
+- **Evaluation billing:** *Evaluate on your data* is off by default (`HFMF_EVAL_MODE=off`). For a public deployment that offers it, use `byo` so each visitor pays with their own token. Their token is used only for that run, and is never written to the shared cache, logs or results.
 - **Least privilege:**
   - Use a **fine-grained** Hugging Face token. Add the *Make calls to Inference Providers* permission only if you use evaluation or hosted snippets.
   - Use a GitHub fine-grained token with **public repositories only and no permissions**.
@@ -304,8 +321,8 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 
 | Target | How |
 |---|---|
-| **Posit Connect** | `rsconnect::deployApp("hf-model-finder", envVars = c("HF_TOKEN", "GITHUB_PAT"))` copies the values from your current R session to the server's encrypted Vars; they are not stored in the bundle. Scale with more instances or workers; the disk cache is per instance. |
-| **Docker / HF Spaces** | `docker build -t hf-model-finder .` then `docker run --env-file /path/outside/repo/hfmf.env -p 7860:7860 hf-model-finder`. Pass the token at run time only. On a Space (Docker SDK), add `HF_TOKEN` as a **Secret** in its settings. Mount `/data` for a persistent cache. |
+| **Posit Connect** | Set `HFMF_EVAL_MODE=server` only if access is restricted to logged-in users. `rsconnect::deployApp("hf-model-finder", envVars = c("HF_TOKEN", "GITHUB_PAT", "HFMF_EVAL_MODE"))` copies the values from your current R session to the server's encrypted Vars; they are not stored in the bundle. Scale with more instances or workers; the disk cache is per instance. |
+| **Docker / HF Spaces** | `docker build -t hf-model-finder .` then `docker run --env-file /path/outside/repo/hfmf.env -p 7860:7860 hf-model-finder`. Pass the token at run time only. On a Space (Docker SDK), add `HF_TOKEN` as a **Secret** in its settings, and set `HFMF_EVAL_MODE=byo` if the public Space should offer evaluation. Mount `/data` for a persistent cache. |
 | **ShinyProxy / own server** | Use the same Docker image. |
 | **shinyapps.io** | Not recommended: it offers no environment-variable management (rsconnect's `envVars` is Connect-only). The only route is shipping a `.Renviron` inside the bundle, which puts the token on their servers as a file. If you do it, use a dedicated token with the smallest permissions and a spending limit. |
 
@@ -320,9 +337,15 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 - Tag formats (`base_model:<relation>:<id>`, `license:<id>`, language codes) against live Hub data.
 - The httr2 transport (parallel batches, retries, error mapping, caching), exercised against a reachable API.
 - The full app, run in Chrome in demo mode.
+- **Live Hub (9 Dec 2026):** with `tests/live/smoke_live.R` and the app itself in headless Chromium, using httr2 1.3.0 and no token.
+  - Search and verdict for *text-generation*: 254 candidates, 30 analysed, 90 requests in about 7 s.
+  - Lineage of `Qwen/Qwen3-8B`: 13 links.
+  - Weight verification: `unsloth/Qwen3-8B` identified as an identical copy; fine-tunes and merges as related.
+- **Evaluation access modes:** `off`, `byo` and `server`, checked in the browser with the developer fake transport.
 
 **Not yet verified**
-- **Live Hub:** the app has not been run against live huggingface.co, because the development sandbox could not reach that host. If a field name has changed, the affected signal shows up as missing, and the failed requests are listed on the **Method & sources** tab.
+- **GitHub stars, live:** the test sandbox could not reach the GitHub API for third-party repositories. The app treated the signal as missing, as designed.
+- **Billed evaluation calls:** not run live, to avoid charges. The request path is covered by tests with mocked responses, and `smoke_live.R --eval-model <id>` runs 6 tiny billed requests if you want to check it.
 - **Docker:** the Dockerfile has not been built.
 
 **Known limits**
@@ -334,7 +357,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 <details>
 <summary><b>Tested environment</b></summary>
 
-- **R and packages:** tested locally with R 4.3.3, shiny 1.8.0, bslib 0.6.1, httr2 1.0.0, DT 0.31, future 1.33.1, promises 1.2.1 and cachem 1.0.8.
+- **R and packages:** tested with R 4.4.3, shiny 1.14.0, bslib 0.12.0, httr2 1.3.0, DT 0.34.0, future 1.83.0, promises 1.5.0 and cachem 1.1.0 (full test suite, live smoke test). Earlier also with R 4.3.3, shiny 1.8.0, bslib 0.6.1, httr2 1.0.0, DT 0.31, future 1.33.1, promises 1.2.1 and cachem 1.0.8.
 - **Layout:** also checked in a headless browser with shiny 1.10.0 + bslib 0.8.0.
 - **promises:** the app now requires promises >= 1.3.3 for background searches, and falls back to synchronous mode with older versions.
 

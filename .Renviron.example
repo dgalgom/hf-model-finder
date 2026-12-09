@@ -4,8 +4,9 @@
 # Restart R after editing so the background workers see the new values.
 
 # Hugging Face fine-grained token. Without it the app still searches (lower quota);
-# with it: higher Hub quota, gated repos you have accepted, and "Evaluate on your
-# data" (needs the "Make calls to Inference Providers" permission; billed to you).
+# with it: higher Hub quota and gated repos you have accepted. It is used for
+# "Evaluate on your data" only when HFMF_EVAL_MODE=server (needs the "Make calls to
+# Inference Providers" permission; every run is billed to this token's account).
 # Create: https://huggingface.co/settings/tokens/new?tokenType=fineGrained
 HF_TOKEN=
 
@@ -18,6 +19,15 @@ HFMF_WORKERS=2
 # Shared cache location and lifetime. Use a persistent path in production.
 HFMF_CACHE_DIR=/tmp/hfmf-cache
 HFMF_CACHE_HOURS=6
+
+# Who pays for "Evaluate on your data":
+#   off    = turned off (default; use for public deployments)
+#   byo    = each visitor pastes their own token and pays for their own runs
+#   server = uses HF_TOKEN above; ONLY behind a login, every run is billed to you
+HFMF_EVAL_MODE=off
+# Limits for server mode
+HFMF_EVAL_MAX_RUNS_PER_SESSION=3
+HFMF_EVAL_MAX_RUNS_PER_HOUR=20
 
 # 1 = offline demo using demo/fixtures.json
 HFMF_DEMO=0
