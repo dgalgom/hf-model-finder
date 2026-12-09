@@ -73,3 +73,10 @@ jobs:
       - name: Container logs on failure
         if: failure()
         run: docker logs app 2>&1 | tail -100 || true
+
+      # The Hugging Face Space image clones this repository at a pinned commit;
+      # build it at the commit under test. Pushes only: a pull request's merge
+      # commit does not exist in the repository for the clone.
+      - name: Build the Hugging Face Space image
+        if: github.event_name == 'push'
+        run: docker build --build-arg REF=${{ github.sha }} -t hf-model-finder-space:ci deploy/hf-space
