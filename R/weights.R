@@ -18,8 +18,8 @@
 ST_DTYPES <- c(BF16 = 2L, F16 = 2L, F32 = 4L)
 
 # Default range fetcher: returns raw bytes [from, to] (inclusive) of a URL.
-http_range_fetcher <- function(url, from, to) {
-  req <- build_request(url) |>
+http_range_fetcher <- function(url, from, to, hf_token = NULL) {
+  req <- build_request(url, hf_token = hf_token) |>
     httr2::req_headers(Range = sprintf("bytes=%.0f-%.0f", from, to)) |>
     httr2::req_timeout(120)
   resp <- httr2::req_perform(req)

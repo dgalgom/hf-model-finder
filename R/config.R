@@ -12,7 +12,7 @@ LIST_EXPAND <- c(
   "author", "downloads", "downloadsAllTime", "likes", "trendingScore",
   "lastModified", "createdAt", "library_name", "pipeline_tag", "tags",
   "gated", "cardData", "safetensors", "gguf", "baseModels",
-  "inference", "transformersInfo", "mask_token"
+  "inference", "transformersInfo", "mask_token", "private"
 )
 DETAIL_EXPAND <- c("evalResults", "siblings", "inferenceProviderMapping")
 

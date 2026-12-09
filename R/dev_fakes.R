@@ -1,10 +1,15 @@
 # Developer test doubles for checking the interface without network access.
-# Enabled only by HFMF_FAKE_EVAL=1 / HFMF_FAKE_WEIGHTS=1; every screen that
+# Enabled only by HFMF_FAKE_EVAL=1 / HFMF_FAKE_WEIGHTS=1 / HFMF_FAKE_TOKEN=1; every screen that
 # shows their output carries a "Developer test mode" banner. Never used in
 # normal (live or demo) operation.
 
 fake_eval_enabled <- function() identical(Sys.getenv("HFMF_FAKE_EVAL"), "1")
 fake_weights_enabled <- function() identical(Sys.getenv("HFMF_FAKE_WEIGHTS"), "1")
+# HFMF_FAKE_TOKEN=1: any well-formed token is accepted without asking Hugging Face.
+# The Hub treats public requests carrying an unknown token as anonymous, so the
+# live flow can be tested end to end without a real token.
+fake_token_enabled <- function() identical(Sys.getenv("HFMF_FAKE_TOKEN"), "1")
+fake_whoami <- function(token) list(ok = TRUE, status = 200L, value = list(name = "test-user", auth = list(accessToken = list(role = "fineGrained"))))
 
 # Deterministic per-model "skill": answers correctly with a model-specific rate.
 fake_post_many <- function(d) {

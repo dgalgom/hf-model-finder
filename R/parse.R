@@ -56,6 +56,8 @@ parse_model <- function(m) {
     library = as.character(m[["library_name"]] %||% NA),
     pipeline_tag = as.character(m[["pipeline_tag"]] %||% NA),
     gated = !is.null(gated) && !isFALSE(gated) && !identical(gated, "false"),
+    # Listings made with a visitor's token can include their private repos.
+    private = isTRUE(m[["private"]]),
     licence = parse_licence(card, tags),
     params_b = parse_params_b(m),
     has_card = length(card) > 0,

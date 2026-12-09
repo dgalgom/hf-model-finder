@@ -20,9 +20,14 @@ HFMF_WORKERS=2
 HFMF_CACHE_DIR=/tmp/hfmf-cache
 HFMF_CACHE_HOURS=6
 
+# 1 = visitors can connect their own Hugging Face token in the sidebar: live Hub data
+# on their own quota (even when HFMF_DEMO=1) and, with HFMF_EVAL_MODE=byo, evaluation
+# billed to them. The token stays in their session's memory and is never stored.
+HFMF_VISITOR_TOKEN=0
+
 # Who pays for "Evaluate on your data":
 #   off    = turned off (default; use for public deployments)
-#   byo    = each visitor pastes their own token and pays for their own runs
+#   byo    = each visitor uses their own token and pays for their own runs
 #   server = uses HF_TOKEN above; ONLY behind a login, every run is billed to you
 HFMF_EVAL_MODE=off
 # Limits for server mode

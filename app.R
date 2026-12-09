@@ -13,6 +13,7 @@ options(hfmf.app_dir = APP_DIR)
 if (!exists("run_pipeline")) for (f in list.files(file.path(APP_DIR, "R"), full.names = TRUE)) source(f)
 
 DEMO_MODE <- identical(Sys.getenv("HFMF_DEMO"), "1")
+VISITOR_TOKEN <- visitor_token_enabled()  # visitors may connect their own HF token, see R/visitor_token.R
 EVAL_MODE <- eval_mode()           # off (default) | byo | server, see R/eval_access.R
 EVAL_RUNS <- eval_run_log()        # server-wide count of server-billed evaluation runs
 WORKERS <- as.integer(Sys.getenv("HFMF_WORKERS", "2"))
@@ -40,12 +41,20 @@ bg_job <- function(what, args, app_dir, cache_dir, demo) {
   for (f in list.files(file.path(app_dir, "R"), full.names = TRUE)) sys.source(f, envir = env)
   # Call the sourced functions explicitly through `env` (not with(env, ...)),
   # so arguments such as `app_dir` cannot be shadowed by same-named helpers.
-  client <- env$make_client(if (demo) "demo" else "live", cache = env$make_cache(cache_dir))
+  if (what == "whoami") {
+    return(env$check_hf_token(args$candidate, get = if (env$fake_token_enabled()) env$fake_whoami else env$whoami_request))
+  }
+  # args$hf_token: the visitor's token, or NULL for the server's mode and token.
+  tok <- args$hf_token
+  spec <- env$job_client_spec(demo, tok)
+  client <- env$make_client(spec$mode, cache = if (spec$shared_cache) env$make_cache(cache_dir), hf_token = tok)
   switch(what,
     search  = env$run_pipeline(args$task, args$opts, client, env$load_tasks(app_dir), env$load_licences(app_dir)),
     lineage = env$fetch_lineage(client, args$id, args$per_relation),
     weights = env$verify_lineage_weights(args$lin, client,
-                fetch = if (env$fake_weights_enabled()) env$fake_range_fetcher() else env$http_range_fetcher, rows = args$rows),
+                fetch = if (env$fake_weights_enabled()) env$fake_range_fetcher()
+                        else function(url, from, to) env$http_range_fetcher(url, from, to, hf_token = tok),
+                rows = args$rows),
     eval    = env$run_evaluation(args$models, args$task, args$data, args$opts,
                 post_many = if (env$fake_eval_enabled()) env$fake_post_many(args$data)
                             else function(specs) env$live_post_many(specs, token = args$token)),
@@ -88,6 +97,7 @@ ui <- page_sidebar(
     textInput("keyword", "Keyword in model name (optional)", placeholder = "e.g. bio, finance, code"),
     actionButton("go", "Find the best model", class = "btn-primary w-100"),
     uiOutput("stale_note"),
+    if (VISITOR_TOKEN) div(class = "token-box", uiOutput("token_box"), uiOutput("token_msg")),
     accordion(
       open = FALSE,
       accordion_panel(
@@ -116,11 +126,10 @@ ui <- page_sidebar(
         actionLink("reset_w", "Reset weights")
       )
     ),
-    div(class = "mode-note", if (DEMO_MODE) "Demo mode: offline snapshot (Text Generation only)." else "Live data from huggingface.co"),
+    uiOutput("mode_note"),
     actionLink("privacy", "Privacy & terms", class = "privacy-link")
   ),
-  if (DEMO_MODE) div(class = "demo-banner",
-    "Demo data: real Hub values captured on 8 Dec 2026 for 21 text-generation models; benchmark ranks come from the OpenEvals leaderboard snapshot (March 2026); trending is an ordinal stand-in. See demo/PROVENANCE.md."),
+  uiOutput("demo_banner"),
   uiOutput("main")
 )
 
@@ -128,6 +137,73 @@ server <- function(input, output, session) {
   result <- reactiveVal(NULL)
   failure <- reactiveVal(NULL)
   busy <- reactiveVal(FALSE)
+
+  # ---- visitor's own Hugging Face token (HFMF_VISITOR_TOKEN=1) ---------------
+  # Held only in this session's memory: never rendered, logged or cached.
+  hub_token <- reactiveVal(NULL)
+  hub_user <- reactiveVal(NULL)     # list(name, role) from the token check
+  token_msg <- reactiveVal(NULL)
+  token_checks <- 0L
+  # This session sees the offline demo unless the visitor connected a token.
+  session_demo <- reactive(DEMO_MODE && is.null(hub_token()))
+
+  output$demo_banner <- renderUI({
+    if (!session_demo()) return(NULL)
+    div(class = "demo-banner",
+      "Demo data: real Hub values captured on 8 Dec 2026 for 21 text-generation models; benchmark ranks come from the OpenEvals leaderboard snapshot (March 2026); trending is an ordinal stand-in. See demo/PROVENANCE.md.",
+      if (VISITOR_TOKEN) tagList(br(), strong("Want live results for any task? "), "Connect your Hugging Face token in the sidebar."))
+  })
+
+  output$mode_note <- renderUI(div(class = "mode-note",
+    if (session_demo()) "Demo mode: offline snapshot (Text Generation only)."
+    else if (!is.null(hub_user())) "Live data from huggingface.co, with your token."
+    else "Live data from huggingface.co"))
+
+  output$token_box <- renderUI({
+    u <- hub_user()
+    if (is.null(u)) {
+      return(tagList(
+        passwordInput("hf_token", "Your Hugging Face token (optional)", placeholder = "hf_..."),
+        actionButton("hf_connect", if (DEMO_MODE) "Use live data with my token" else "Use my token", class = "btn-outline-primary btn-sm w-100"),
+        p(class = "fine", "A read-only or fine-grained token from ", tags$a(href = "https://huggingface.co/settings/tokens", target = "_blank", rel = "noopener", "huggingface.co/settings/tokens"),
+          ". It stays in this session's memory only and is never stored, cached or logged. See Privacy & terms.")))
+    }
+    tagList(
+      p(class = "mb-1", "Connected to Hugging Face as ", strong(u$name), "."),
+      if (fake_token_enabled()) div(class = "testdata", "Developer test mode: the token was not checked with Hugging Face."),
+      if (!is.null(token_role_note(u$role))) p(class = "fine", token_role_note(u$role)),
+      actionLink("hf_disconnect", "Disconnect and forget my token"))
+  })
+  output$token_msg <- renderUI({ m <- token_msg(); if (!is.null(m)) p(class = "errtext", m) })
+
+  # Results from one data source must not be mixed with another's.
+  reset_results <- function() {
+    result(NULL); failure(NULL); lineage(NULL); lineage_msg(NULL); eval_result(NULL); eval_msg(NULL)
+  }
+
+  observeEvent(input$hf_connect, {
+    if (!VISITOR_TOKEN || !is.null(hub_token())) return()
+    cand <- trimws(input$hf_token %||% "")
+    updateTextInput(session, "hf_token", value = "")  # do not leave the token in the page
+    if (busy()) { token_msg("Wait for the current search to finish."); return() }
+    if (!looks_like_hf_token(cand)) { token_msg(check_hf_token(cand)$message); return() }
+    if (token_checks >= VISITOR_TOKEN_MAX_CHECKS) {
+      token_msg("Too many token checks in this session. Reload the page to try again."); return()
+    }
+    token_checks <<- token_checks + 1L
+    token_msg(NULL)
+    run_bg("whoami", list(candidate = cand), "hf_connect", "Checking the token\u2026",
+           on_ok = function(r) {
+             if (!isTRUE(r$ok)) { token_msg(r$message); return() }
+             hub_token(cand); hub_user(list(name = r$name, role = r$role)); reset_results()
+           },
+           on_err = function(m) token_msg("Could not check the token. Try again in a moment."))
+  })
+
+  observeEvent(input$hf_disconnect, {
+    if (busy()) { token_msg("Wait for the current search to finish."); return() }
+    hub_token(NULL); hub_user(NULL); token_msg(NULL); reset_results()
+  })
 
   current_opts <- reactive({
     list(
@@ -144,6 +220,7 @@ server <- function(input, output, session) {
 
   # Run a background job; keeps every session responsive while it runs.
   run_bg <- function(what, args, button, label, on_ok, on_err) {
+    if (what != "whoami") args$hf_token <- isolate(hub_token())  # NULL: server's mode and token
     session$sendCustomMessage("busy", list(id = button, on = TRUE, text = label))
     done <- function() session$sendCustomMessage("busy", list(id = button, on = FALSE))
     if (ASYNC) {
@@ -193,13 +270,15 @@ server <- function(input, output, session) {
   output$main <- renderUI({
     if (!is.null(failure())) {
       return(div(class = "alert alert-danger", strong("The search failed. "), failure(),
-                 p(class = "mb-0", "If this is a rate limit, wait a few minutes or set HF_TOKEN on the server.")))
+                 p(class = "mb-0", if (VISITOR_TOKEN && is.null(hub_token())) "If this is a rate limit, wait a few minutes or connect your own Hugging Face token in the sidebar."
+                                   else "If this is a rate limit, wait a few minutes and try again.")))
     }
     if (is.null(result())) {
       return(div(class = "empty",
         h1("Which public model should you use?"),
         p("Choose a task and press the button. The app pulls candidates from the Hugging Face Hub, filters them for commercial-use licences and English, scores them on seven signals (downloads, likes, trending, benchmark leaderboards, GitHub stars, maintenance and documentation) and explains its recommendation."),
-        p(class = "fine", "Expect 10 to 40 seconds for a first search of a task; repeated searches use a shared cache.")))
+        p(class = "fine", if (!is.null(hub_token())) "Expect 10 to 40 seconds per search: searches made with your token are not cached on the server."
+                          else "Expect 10 to 40 seconds for a first search of a task; repeated searches use a shared cache.")))
     }
     r <- result()
     tagList(
@@ -293,7 +372,7 @@ server <- function(input, output, session) {
     choices <- setNames(ids[ok], sprintf("#%d %s", v$ranked$rank[ok], ids[ok]))
     unavailable <- if (any(!ok)) sprintf("%d analysed model(s) cannot be called through Inference Providers for this task (for example %s: %s).",
                                           sum(!ok), ids[!ok][1], routes[!ok][[1]]$reason) else ""
-    live_ok <- !DEMO_MODE || fake_eval_enabled()
+    live_ok <- !session_demo() || fake_eval_enabled()
     tagList(
       if (fake_eval_enabled()) div(class = "testdata", "Developer test mode: evaluation outputs are synthetic."),
       layout_columns(col_widths = c(5, 7),
@@ -317,8 +396,9 @@ server <- function(input, output, session) {
           else checkboxGroupInput("eval_models", NULL, choices = choices, selected = default),
           p(class = "fine", unavailable),
           h4(class = "usehead", "3. Run"),
-          eval_run_controls(EVAL_MODE),
-          if (!live_ok) p(class = "snipnote", "The offline demo cannot call real models. Run the app with live data to evaluate.")
+          eval_run_controls(EVAL_MODE, connected_as = hub_user()$name),
+          if (!live_ok) p(class = "snipnote", if (VISITOR_TOKEN) "The offline demo cannot call real models. Connect your Hugging Face token in the sidebar to evaluate."
+                                              else "The offline demo cannot call real models. Run the app with live data to evaluate.")
           else actionButton("eval_go", "Run evaluation", class = "btn-primary"),
           uiOutput("eval_cost")))
     )
@@ -345,7 +425,7 @@ server <- function(input, output, session) {
   })
 
   observeEvent(input$privacy, showModal(modalDialog(title = "Privacy & terms", size = "l", easyClose = TRUE,
-    footer = modalButton("Close"), privacy_notice(EVAL_MODE))))
+    footer = modalButton("Close"), privacy_notice(EVAL_MODE, visitor_token = VISITOR_TOKEN))))
 
   eval_session_runs <- 0L  # server-mode runs started in this browser session
   observeEvent(input$eval_go, {
@@ -354,7 +434,7 @@ server <- function(input, output, session) {
     if (!isTRUE(input$eval_consent)) { eval_msg("Tick the confirmation box first."); return() }
     models <- utils::head(input$eval_models, EVAL$max_models)
     if (!length(models)) { eval_msg("Select at least one model."); return() }
-    acc <- eval_access(EVAL_MODE, user_token = input$eval_token %||% "", session_runs = eval_session_runs,
+    acc <- eval_access(EVAL_MODE, user_token = hub_token() %||% input$eval_token %||% "", session_runs = eval_session_runs,
                        recent_runs = EVAL_RUNS$recent(), fake = fake_eval_enabled())
     if (!acc$ok) { eval_msg(acc$message); return() }
     if (EVAL_MODE == "server" && !fake_eval_enabled()) {
@@ -402,7 +482,7 @@ server <- function(input, output, session) {
         sliderInput("lin_n", "Derivatives per relation", min = 3, max = 15, value = LINEAGE$per_relation_default, step = 1, ticks = FALSE, width = "220px"),
         div(class = "form-group", actionButton("lin_go", "Map lineage", class = "btn-primary"))),
       p(class = "fine", "Level 1: declared base models and derivatives from Hub metadata. Level 2: consistency checks from config.json and adapter_config.json. Click a node for details. Any repo id can be typed in the Model box."),
-      if (DEMO_MODE) p(class = "fine", "Demo data has the full family only for Qwen/Qwen3-8B (real Hub data, 8 Dec 2026)."))
+      if (session_demo()) p(class = "fine", "Demo data has the full family only for Qwen/Qwen3-8B (real Hub data, 8 Dec 2026)."))
   })
 
   observeEvent(input$lin_go, {
@@ -423,7 +503,7 @@ server <- function(input, output, session) {
     hid <- lin$nodes$fingerprint[[which(lin$nodes$id == lin$focus)]]$dims[["hidden"]] %||% 4096
     if (is.na(hid)) hid <- 4096
     est <- estimate_weight_bytes(nrow(elig), input$w_rows %||% WEIGHTS$rows_default, hid)
-    live_ok <- !DEMO_MODE || fake_weights_enabled()
+    live_ok <- !session_demo() || fake_weights_enabled()
     tagList(
       p(class = "lead small", sprintf("%s: %d models, %d links. Metadata checks: %d consistent, %d with notes, %d inconsistent, %d not checkable.",
         lin$focus, sm$n_nodes, sm$n_edges, sm$counts[["consistent"]], sm$counts[["note"]], sm$counts[["inconsistent"]], sm$counts[["unchecked"]])),
@@ -435,7 +515,8 @@ server <- function(input, output, session) {
         p(class = "fine", sprintf("%d link(s) qualify (fine-tune or merge, same architecture, unquantized safetensors on both sides). The check reads each file's header and the first rows of %d matrices per model with range requests, then compares them. Estimated download: about %s.",
           nrow(elig), WEIGHTS$n_tensors, format_bytes(est))),
         if (!nrow(elig)) p(class = "fine", "Nothing to verify for this model.")
-        else if (!live_ok) p(class = "snipnote", "The offline demo cannot download weights. Run the app with live data, or use jobs/verify_weights.R.")
+        else if (!live_ok) p(class = "snipnote", if (VISITOR_TOKEN) "The offline demo cannot download weights. Connect your Hugging Face token in the sidebar, or use jobs/verify_weights.R."
+                                                 else "The offline demo cannot download weights. Run the app with live data, or use jobs/verify_weights.R.")
         else div(class = "usebar",
           sliderInput("w_rows", "Rows per matrix", min = 16, max = 256, value = WEIGHTS$rows_default, step = 16, ticks = FALSE, width = "220px"),
           div(class = "form-group", actionButton("w_go", sprintf("Verify %d link(s)", nrow(elig)), class = "btn-primary"))),

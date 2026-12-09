@@ -113,3 +113,6 @@ svg.lineage .ln-empty { font-size: 12px; fill: #8f8a82; }
 
 .deeper { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: -4px 0 16px; }
 .deeper-label { font-weight: 600; }
+.token-box { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+.token-box .form-group { margin-bottom: 8px; }
+.token-box .fine { margin: 8px 0 0; }

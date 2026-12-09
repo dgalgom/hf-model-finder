@@ -47,6 +47,8 @@ apply_filters <- function(pool, opts, language_relevant) {
     reason[idx] <<- rep_len(msg, nrow(pool))[idx]
   }
 
+  # This app ranks public models; a visitor's token can surface private ones.
+  set(pool$private, rep("private repo", nrow(pool)))
   set(pool$licence_class == "non-commercial",
       rep("non-commercial licence", nrow(pool)))
   set(!pool$licence_class %in% opts$licence_classes,

@@ -33,7 +33,10 @@ deeper_bar <- function(pick_id, eval_ok, eval_why = "not available for this task
 }
 
 # Step "3. Run" of the evaluation tab: who pays depends on HFMF_EVAL_MODE (R/eval_access.R).
-eval_run_controls <- function(mode, limits = eval_limits()) {
+eval_run_controls <- function(mode, limits = eval_limits(), connected_as = NULL) {
+  if (identical(mode, "byo") && !is.null(connected_as)) return(htmltools::tagList(
+    htmltools::p(class = "fine", sprintf("Runs use the Hugging Face token you connected (account %s). It needs the 'Make calls to Inference Providers' permission.", connected_as)),
+    shiny::checkboxInput("eval_consent", "I understand this sends my examples to Inference Providers using my token, and usage is billed to my Hugging Face account.", FALSE)))
   if (identical(mode, "byo")) return(htmltools::tagList(
     shiny::passwordInput("eval_token", "Your Hugging Face token", placeholder = "hf_..."),
     htmltools::p(class = "fine", "A fine-grained token with the 'Make calls to Inference Providers' permission. It is used only for your run in this browser session and is not stored, cached or logged."),

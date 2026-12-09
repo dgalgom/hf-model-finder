@@ -46,6 +46,7 @@ HF Model Finder is an **R Shiny app** that searches the Hugging Face Hub for the
 | 🧪 **Evaluate on your data** | Upload 10–200 labelled examples and score up to 4 shortlisted models via Hugging Face Inference Providers. |
 | 🌳 **Lineage network** | Maps a model's family (fine-tunes, adapters, merges, quantized copies), checks declared links against metadata, and can verify weights with range requests. |
 | 🧑‍💻 **Ready-to-run code** | Python or R snippets, hosted (Inference Providers) or local (transformers, sentence-transformers, diffusers, llama.cpp…), with copy and download buttons. |
+| 🔑 **Bring your own token** | With `HFMF_VISITOR_TOKEN=1`, visitors connect their own Hugging Face token to switch from the demo to live Hub data, on their own quota, and to run evaluations billed to their own account. |
 | 📴 **Offline demo** | A real data snapshot with documented provenance, for demos and the test suite. |
 
 ## 🚀 Quick start
@@ -182,7 +183,7 @@ Evaluation calls are billed to a Hugging Face account, so the server operator de
 | Mode | Whose token | Who pays | Use it for |
 |---|---|---|---|
 | `off` **(default)** | none | nobody | Public deployments: the tab explains that evaluation is turned off |
-| `byo` | each visitor pastes their own token, used only for their run; never stored, cached or logged | the visitor | Public deployments that offer evaluation |
+| `byo` | each visitor's own token (connected in the sidebar with `HFMF_VISITOR_TOKEN=1`, or pasted for the run); never stored, cached or logged | the visitor | Public deployments that offer evaluation |
 | `server` | the server's `HF_TOKEN` | the server's account | Only behind a login (e.g. Posit Connect access control). Limited to `HFMF_EVAL_MAX_RUNS_PER_SESSION` runs per session (default 3) and `HFMF_EVAL_MAX_RUNS_PER_HOUR` per server process (default 20) |
 
 > [!IMPORTANT]
@@ -289,11 +290,12 @@ R/verdict.R           rules-based recommendation text
 R/snippets.R          R / Python code generator (hosted and local)
 R/eval.R              own-data evaluation: CSV checks, requests, metrics
 R/eval_access.R       evaluation access modes (off / byo / server) and run limits
+R/visitor_token.R     visitors' own Hugging Face tokens: check (whoami), client choice
 R/lineage.R           lineage network: levels 1-2
 R/weights.R           level 3: safetensors range reads, decoding, distances
 R/notices.R           privacy notice, upload notice and licence disclaimer
 R/ui_components.R     verdict card, snippet panel, score breakdown chart, tables, detail view
-R/dev_fakes.R         developer test doubles (HFMF_FAKE_EVAL / HFMF_FAKE_WEIGHTS only)
+R/dev_fakes.R         developer test doubles (HFMF_FAKE_EVAL / _WEIGHTS / _TOKEN only)
 R/reference_data.R    loads data/tasks.csv and data/licenses.csv
 R/utils.R             shared helpers
 jobs/verify_weights.R command-line lineage + weight check
@@ -325,14 +327,37 @@ Set these as **environment variables**. [`.Renviron.example`](.Renviron.example)
 | `HFMF_EVAL_MAX_RUNS_PER_SESSION`, `HFMF_EVAL_MAX_RUNS_PER_HOUR` | Limits for `server` mode | `3`, `20` |
 | `HFMF_OPERATOR`, `HFMF_CONTACT` | Who runs this deployment and how to reach them, shown in the in-app **Privacy & terms** notice | none |
 | `HFMF_DEMO` | `1` = offline demo (evaluation and weight checks are disabled: they need live access) | `0` |
-| `HFMF_FAKE_EVAL`, `HFMF_FAKE_WEIGHTS` | Developer test mode with synthetic outputs, clearly bannered; never for real use | `0` |
+| `HFMF_VISITOR_TOKEN` | `1` = visitors can connect their own Hugging Face token ([details](#visitor-tokens-live-data-for-everyone)) | `0` |
+| `HFMF_FAKE_EVAL`, `HFMF_FAKE_WEIGHTS`, `HFMF_FAKE_TOKEN` | Developer test mode with synthetic outputs or an unchecked token, clearly bannered; never for real use | `0` |
 
 The app works **without any token**. Tokens only raise rate limits and enable the features that need authentication.
 
 **Request budget:**
 - A first search of a task costs about 3 + 2N + (repos) + (benchmarks) requests: around 70–110 with N = 30.
 - Repeated searches within the cache lifetime are served from disk.
-- On a shared server, every client's search counts against **the server's** IP quota, so set `HF_TOKEN` in production.
+- On a shared server, every client's search counts against **the server's** IP quota, so set `HF_TOKEN` in production, or let visitors use their own tokens.
+
+#### Visitor tokens: live data for everyone
+
+With `HFMF_VISITOR_TOKEN=1`, the sidebar shows **Your Hugging Face token (optional)**. A visitor who connects a token gets:
+- **Live Hub data for any task**, even when the server runs the offline demo (`HFMF_DEMO=1`) for everyone else. Their requests count against their own Hugging Face quota.
+- **Evaluate on your data** without pasting the token again, billed to their account, when `HFMF_EVAL_MODE=byo`.
+- **Weight verification** and gated repos that their account has access to.
+
+How the token is handled:
+- **Checked once:** it is checked with Hugging Face (`/api/whoami-v2`) before use. Hugging Face treats public requests that carry an invalid token as anonymous, so without this check a mistyped token would silently give anonymous results. Each browser session gets at most 5 checks.
+- **Memory only:** the token is held only in the session's memory and in the background process that runs its job. It is cleared from the input box once submitted, and it is never written to disk, the shared cache, logs or results. It is attached only to requests to Hugging Face, never to GitHub.
+- **No sharing:** responses fetched with a visitor's token skip the shared cache, so nothing that the token can see reaches other visitors. Private repositories are excluded from rankings.
+- **Forgotten on exit:** **Disconnect**, or closing the page, discards it. Visitors can revoke the token at any time at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
+- **Advice to visitors:** use a fine-grained token, and add *Make calls to Inference Providers* only if you want to run evaluations.
+
+A public deployment with a live option for everyone:
+
+```
+HFMF_DEMO=1            # visitors without a token see the offline demo
+HFMF_VISITOR_TOKEN=1   # visitors with a token get live data
+HFMF_EVAL_MODE=byo     # evaluations are billed to the visitor's own token
+```
 
 ## 🔐 Security & secrets
 
@@ -345,6 +370,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
   Never put them in this folder.
 - **Ignored files:** `.Renviron`, `.env` and `*.env` are listed in [`.gitignore`](.gitignore) and [`.dockerignore`](.dockerignore), so they are never committed or copied into a Docker image.
 - **Evaluation billing:** *Evaluate on your data* is off by default (`HFMF_EVAL_MODE=off`). For a public deployment that offers it, use `byo` so each visitor pays with their own token. Their token is used only for that run, and is never written to the shared cache, logs or results.
+- **Visitor tokens:** with `HFMF_VISITOR_TOKEN=1`, visitors trust the server operator with their token for the length of their session. Before turning this on, read [how the app handles them](#visitor-tokens-live-data-for-everyone). Serve the app over HTTPS only (Posit Connect Cloud and Hugging Face Spaces do).
 - **Privacy notice:** a **Privacy & terms** link in the sidebar explains what is sent where, and adapts to the evaluation mode. The app sets no cookies, has no analytics, and serves its own fonts (no Google Fonts), so the app itself makes visitors' browsers contact no third party. The hosting platform may add its own assets: on Posit Connect Cloud, the browser loads a Posit logo from Posit's CDN. Uploaded CSVs are deleted when the visitor's session ends. The notice is a starting point, not legal advice: set `HFMF_OPERATOR` and `HFMF_CONTACT`, and have it reviewed for your jurisdiction before offering the app to clients.
 - **Least privilege:**
   - Use a **fine-grained** Hugging Face token. Add the *Make calls to Inference Providers* permission only if you use evaluation or hosted snippets.
@@ -355,7 +381,7 @@ This repository contains **no credentials**. Tokens are read only at run time wi
 
 | Target | How |
 |---|---|
-| **Posit Connect Cloud** | [Live demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/). Publish straight from this GitHub repository: **Publish → Shiny →** this repo, branch `main`, primary file `app.R`. The committed `manifest.json` pins R and every package version. Add `HFMF_DEMO=1` under the content's **Variables** for an offline showcase, or leave it out for live Hub searches (optionally with a read-only `HF_TOKEN` there). Leave `HFMF_EVAL_MODE` unset (`off`) or use `byo`. After changing dependencies, run `Rscript deploy/write-manifest.R` and commit the new `manifest.json`. |
+| **Posit Connect Cloud** | [Live demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/). Publish straight from this GitHub repository: **Publish → Shiny →** this repo, branch `main`, primary file `app.R`. The committed `manifest.json` pins R and every package version. Under the content's **Variables**, set `HFMF_DEMO=1`, `HFMF_VISITOR_TOKEN=1` and `HFMF_EVAL_MODE=byo`: visitors see the offline demo, and get live data and evaluation by connecting their own token. Leave out `HFMF_DEMO` for anonymous live searches, which share the server's quota. After changing dependencies, run `Rscript deploy/write-manifest.R` and commit the new `manifest.json`. |
 | **Posit Connect** | Set `HFMF_EVAL_MODE=server` only if access is restricted to logged-in users. `rsconnect::deployApp("hf-model-finder", envVars = c("HF_TOKEN", "GITHUB_PAT", "HFMF_EVAL_MODE"))` copies the values from your current R session to the server's encrypted Vars; they are not stored in the bundle. Scale with more instances or workers; the disk cache is per instance. |
 | **Docker / HF Spaces** | `docker build -t hf-model-finder .` then `docker run --env-file /path/outside/repo/hfmf.env -p 7860:7860 hf-model-finder`. Pass the token at run time only. On a Space (Docker SDK), add `HF_TOKEN` as a **Secret** in its settings, and set `HFMF_EVAL_MODE=byo` if the public Space should offer evaluation. Mount `/data` for a persistent cache. |
 | **ShinyProxy / own server** | Use the same Docker image. |
@@ -378,8 +404,13 @@ This repository contains **no credentials**. Tokens are read only at run time wi
   - Weight verification: `unsloth/Qwen3-8B` identified as an identical copy; fine-tunes and merges as related.
 - **Posit Connect Cloud (9 Dec 2026):** the [published demo](https://01a25a2d-886e-5e26-f4a8-48a74ba41e0c.share.connect.posit.cloud/) checked in headless Chromium. It opens a WebSocket, finishes a search in about 4 s, and renders every tab without errors. The evaluation tab shows that evaluation is off, the self-hosted font loads, and no cookies are set.
 - **Evaluation access modes:** `off`, `byo` and `server`, checked in the browser with the developer fake transport.
+- **Visitor tokens (9 Dec 2026), in headless Chromium:**
+  - A malformed token is refused locally, and an unknown well-formed token is rejected by Hugging Face's whoami-v2 (401), so the session stays in demo mode.
+  - With `HFMF_FAKE_TOKEN=1`, used because no real token was available in the test environment, a connected session switched from the demo to live data. A *text-classification* search ran against the live Hub, 74 requests in about 7 s.
+  - In that session, the token was absent from the page and the server log. The shared cache stayed empty, while an anonymous search wrote 37 entries to it. The evaluation tab reused the connected token, and **Disconnect** restored the demo.
 
 **Not yet verified**
+- **Visitor tokens with a real token:** whoami's success path is unit-tested with recorded field names (`name`, `auth.accessToken.role`, as `huggingface_hub` 2.6.0 reads them) but not yet run with a real token.
 - **GitHub stars, live:** the test sandbox could not reach the GitHub API for third-party repositories. The app treated the signal as missing, as designed.
 - **Billed evaluation calls:** not run live, to avoid charges. The request path is covered by tests with mocked responses, and `smoke_live.R --eval-model <id>` runs 6 tiny billed requests if you want to check it.
 - **Docker on a real host:** the image is built and smoke-tested in CI only (demo mode); it has not yet run against the live Hub or on Hugging Face Spaces.
