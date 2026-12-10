@@ -1,0 +1,8 @@
+id,label,capability,eval_route
+chat,Chat and text generation,,chat
+tools,Tool calling,tools,chat
+thinking,Reasoning (thinking),thinking,chat
+vision,Vision (image input),vision,chat
+embedding,Embeddings,embedding,embed
+decision,"Decision (classification, yes/no, scoring)",decision,
+audio,Audio,audio,

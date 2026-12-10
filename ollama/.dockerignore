@@ -1,0 +1,8 @@
+# Never copy secrets or local session files into the image (the Dockerfile uses COPY . .)
+.Renviron
+.env
+*.env
+.Rhistory
+.RData
+.Rproj.user
+rsconnect/

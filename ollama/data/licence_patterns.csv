@@ -1,0 +1,24 @@
+pattern,within,class,label,note
+acceptable use policy,60,aup,Acceptable use policy,Use policy published next to the licence; not a licence by itself
+non-?commercial,400,non-commercial,Non-commercial licence,Non-commercial use only
+research license,400,non-commercial,Research licence,Research use only
+non-production license,400,non-commercial,Mistral AI Non-Production Licence,Non-production (evaluation and research) use only
+license terms for personal use,400,non-commercial,Personal-use licence,Personal use only
+software and model evaluation license,400,non-commercial,NVIDIA Software and Model Evaluation Licence,Evaluation use only
+license agreement [0-9.]+ - nc\b,400,non-commercial,Non-commercial licence,Non-commercial use only
+llama [0-9.]+ community license|llama [0-9.]+ version release date|llama 2 community license,400,conditional,Llama community licence,Custom community licence: acceptable-use policy and user-scale threshold
+gemma terms of use,400,conditional,Gemma terms of use,Custom terms of use with prohibited-use policy
+health ai developer foundations terms of use,400,conditional,Health AI Developer Foundations terms,Custom terms of use with prohibited-use policy
+deepseek license agreement,400,conditional,DeepSeek licence,Commercial use allowed subject to use-based restrictions
+openrail|rail-m,400,conditional,OpenRAIL licence,Commercial use allowed subject to use-based restrictions
+nvidia open model license,400,conditional,NVIDIA Open Model Licence,Commercial use allowed with conditions
+lfm open license,400,conditional,LFM Open Licence,Commercial use allowed with conditions (revenue threshold)
+"falcon[^.]{0,40}license",400,conditional,TII Falcon licence,Commercial use allowed with conditions (acceptable-use policy)
+databricks open model license,400,conditional,Databricks Open Model Licence,Commercial use allowed with conditions (acceptable-use policy)
+apache license|^apache-2\.0\b,400,permissive,Apache 2.0,Commercial use allowed; keep notices; patent grant
+"\bmit license\b|^mit\b|permission is hereby granted, free of charge",400,permissive,MIT,Commercial use allowed; keep notice
+bsd [0-9]-clause|redistribution and use in source and binary forms,400,permissive,BSD,Commercial use allowed; keep notice
+creative commons attribution 4\.0|cc-by-4\.0,400,permissive,CC-BY 4.0,Commercial use allowed with attribution
+sharealike|share-alike|cc-by-sa,400,copyleft,CC-BY-SA,Commercial use allowed; derivatives must be share-alike
+gnu (affero |lesser )?general public license,400,copyleft,GPL family,Commercial use allowed; copyleft obligations on distribution
+mozilla public license,400,copyleft,MPL,Commercial use allowed; file-level copyleft

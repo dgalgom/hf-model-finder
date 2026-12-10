@@ -7,3 +7,6 @@
 .Rproj.user
 rsconnect/
 .git
+
+# The Ollama app is a separate app with its own image (ollama/Dockerfile)
+ollama/

@@ -296,6 +296,10 @@ The app works without any token. To raise rate limits or turn on evaluation, set
 - **[Deployment and configuration](docs/DEPLOYMENT.md):** settings, tokens and who pays for evaluations, security, and hosting on Posit Connect Cloud, Posit Connect, Docker or Hugging Face Spaces.
 - **[Development](docs/DEVELOPMENT.md):** tests, project layout, and what has been verified so far.
 
+## 🦙 Model Finder for Ollama
+
+[`ollama/`](ollama/README.md) holds a separate app with the same interface for the models of Ollama's public library, to run on your own machine or on Ollama Cloud. It has its own tests, demo snapshot and Docker image, and is not part of this app's deployments.
+
 ## 📄 License
 
 [MIT](LICENSE) © Daniel Gallardo Gómez

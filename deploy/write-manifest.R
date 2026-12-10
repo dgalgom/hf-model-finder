@@ -21,11 +21,11 @@ if (is.null(getOption("repos")) || identical(unname(getOption("repos")["CRAN"]),
 
 # Bundle only what git tracks, so local secrets (.Renviron), caches and
 # session files cannot slip in. Leave out what the running app never reads:
-# tests (they would add testthat), CI, docs and this deploy folder (it would
-# add rsconnect itself as a dependency).
+# tests (they would add testthat), CI, docs, this deploy folder (it would
+# add rsconnect itself as a dependency) and the separate Ollama app in ollama/.
 files <- system2("git", "ls-files", stdout = TRUE)
 if (!length(files)) stop("`git ls-files` returned nothing.", call. = FALSE)
-files <- files[!grepl("^(tests|deploy|docs|\\.github)/", files) & files != "manifest.json"]
+files <- files[!grepl("^(tests|deploy|docs|ollama|\\.github)/", files) & files != "manifest.json"]
 
 rsconnect::writeManifest(appDir = ".", appFiles = files, appPrimaryDoc = "app.R")
 

@@ -1,0 +1,28 @@
+Package: ollamamodelfinder
+Title: Find and Recommend Models from the Ollama Library for a Task
+Version: 0.1.0
+Authors@R: person("Daniel", "Gallardo Gómez", role = c("aut", "cre"))
+Description: Shiny app that ranks the models of Ollama's public library for a
+    task, to run on your own machine or on Ollama Cloud. It picks the tag that
+    fits your memory and context needs, filters for commercial-use licences,
+    scores models on what their pages show (pulls, capabilities, context window
+    and cloud usage tier) and explains a rules-based recommendation.
+    Independent of Ollama.
+License: MIT
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports:
+    shiny (>= 1.8.0),
+    bslib (>= 0.6.1),
+    httr2 (>= 1.0.0),
+    curl,
+    jsonlite,
+    cachem,
+    rlang,
+    htmltools,
+    xml2,
+    DT,
+    future,
+    promises (>= 1.3.3)
+Suggests:
+    testthat (>= 3.0.0)

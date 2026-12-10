@@ -80,3 +80,58 @@ jobs:
       - name: Build the Hugging Face Space image
         if: github.event_name == 'push'
         run: docker build --build-arg REF=${{ github.sha }} -t hf-model-finder-space:ci deploy/hf-space
+
+  # ---- Model Finder for Ollama (separate app in ollama/) ----------------------
+  ollama-test:
+    name: Ollama app tests (R ${{ matrix.r }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        r: [release, oldrel-1]
+    defaults:
+      run:
+        working-directory: ollama
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+
+      # Installs Imports and Suggests (testthat) from ollama/DESCRIPTION.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: ollama
+
+      # The suite runs offline on the demo snapshot (demo/fixtures.json.gz);
+      # python3 (preinstalled on the runner) compiles the generated Python snippets.
+      - name: Run test suite
+        run: Rscript tests/testthat.R
+
+  ollama-docker:
+    name: Ollama app Docker build and demo smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Dockerfile runs the test suite during the build and fails if it fails.
+      - name: Build image
+        run: docker build -t ollama-model-finder:ci ollama
+
+      - name: Start the app in demo mode and check it responds
+        run: |
+          docker run -d --name omf -e OMF_DEMO=1 -p 7861:7860 ollama-model-finder:ci
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:7861; then echo "App is up after ${i}s"; break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:7861 | grep -q "Model Finder for Ollama"
+          docker logs omf 2>&1 | tail -20
+          if docker logs omf 2>&1 | grep -qi "running synchronously"; then
+            echo "::error::Background searches are disabled in the image (promises too old)"; exit 1
+          fi
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs omf 2>&1 | tail -100 || true
