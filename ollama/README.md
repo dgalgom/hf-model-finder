@@ -30,6 +30,13 @@ Rscript tests/testthat.R
 Packages: see `DESCRIPTION` (the same as HF Model Finder, plus `xml2`). Docker:
 `docker build -t omf .` then `docker run -p 7860:7860 omf`.
 
+**Posit Connect Cloud:** publish the repository with primary file
+`ollama/app.R`. This folder has its own `manifest.json`, which pins this app's
+packages and lists only this folder's files. The `manifest.json` at the
+repository root belongs to HF Model Finder. Set `OMF_DEMO=1` under the content's
+Variables for the offline demo. After changing dependencies, run
+`Rscript deploy/write-manifest.R` from this folder and commit the new manifest.
+
 ## What it does
 
 1. Reads the library listing: each model's capabilities (tools, thinking,
@@ -128,6 +135,8 @@ app.R                 UI and server
 R/                    config, HTTP client, parsers, pipeline, scoring, verdict, snippets, evaluation, notices
 data/                 tasks and licence patterns
 demo/                 offline snapshot, its builder and provenance
+deploy/               manifest writer for Posit Connect Cloud
+manifest.json         packages and files for Posit Connect Cloud
 tests/testthat/       unit and end-to-end tests
 www/                  styles and self-hosted fonts (copied from HF Model Finder)
 ```
