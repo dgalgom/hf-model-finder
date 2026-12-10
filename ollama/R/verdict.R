@@ -10,7 +10,9 @@ signal_phrase <- function(key, row, sigval, prefer) {
               if (length(have)) paste(have, collapse = ", ") else "none")
     },
     context   = sprintf("%s for context window (%s on %s)", ordinal_pct(sigval), row$tag_context_label, row$tag),
-    price     = sprintf("cloud usage tier '%s'", row$usage))
+    price     = sprintf("cloud usage tier '%s'", row$usage),
+    speed     = sprintf("%s for speed (%s active parameters%s)", ordinal_pct(sigval), fmt_params_b(row$active_b),
+                        if (isTRUE(row$moe)) sprintf(" of %s, mixture of experts", fmt_params_b(row$total_b)) else ""))
 }
 
 signal_lower <- function(keys) tolower(SIGNALS[keys])
@@ -25,7 +27,16 @@ model_caveats <- function(row, run_on) {
   }
   if (!isTRUE(row$tags_ok)) out <- c(out, "Its tag list could not be read, so its tag, size and context window are unknown; check the model page.")
   if (run_on == "local" && !is.na(row$tag_size_gb) && row$tag_size_gb > THRESHOLDS$large_size_gb) {
-    out <- c(out, sprintf("%s download: needs workstation-class memory; the download size is a lower bound for the memory needed to run it.", fmt_gb(row$tag_size_gb)))
+    out <- c(out, sprintf("%s download: needs workstation-class memory.", fmt_gb(row$tag_size_gb)))
+  }
+  if (run_on == "local" && !is.na(row$vram_share) && row$vram_share < 1) {
+    out <- c(out, sprintf("Estimated memory (%s) is above your VRAM: about %s of the model would run from system RAM, which makes generation slower%s.",
+      fmt_gb(row$mem_gb), fmt_pct(1 - row$vram_share),
+      if (isTRUE(row$moe)) "; a mixture of experts computes only its active parameters per token, so it slows down less than a dense model of the same size" else ""))
+  }
+  if (run_on == "local" && isFALSE(row$kv_exact) && !is.na(row$mem_gb)) {
+    out <- c(out, sprintf("The memory estimate is an upper bound (%s to %s): this architecture (%s) uses sliding-window or compressed attention, whose layer pattern the model page does not show.",
+      fmt_gb(row$mem_low_gb), fmt_gb(row$mem_gb), row$arch))
   }
   gen <- !any(row$capabilities[[1]] %in% c("embedding", "decision"))
   if (gen && !is.na(row$tag_context) && row$tag_context < THRESHOLDS$short_context) {
@@ -152,7 +163,7 @@ build_verdict <- function(res, weights, missing = "conservative") {
     alternative = if (length(alt)) sprintf("Consider %s instead if %s.", ru$name, collapse_and(alt)) else "",
     caveats = c(if (fallback) "No candidate met the data-coverage rule; this pick is the best available, not a confident recommendation." else character(),
                 model_caveats(pick, res$run_on),
-                "These signals measure adoption, fit and price, not the quality of the answers: Ollama pages publish no benchmark results. Evaluate the top models on your own data before relying on one."),
+                "These signals measure adoption, fit, price and size, not the quality of the answers: Ollama pages publish no benchmark results. Evaluate the top models on your own data before relying on one."),
     ranked = ranked, signals = sig_r, contrib = contrib_r, imputed = sc$imputed[ranked$name],
     weights = sc$weights, missing = missing, robustness_table = rob, applicable = app
   )

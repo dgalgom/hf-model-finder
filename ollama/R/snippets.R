@@ -6,8 +6,16 @@
 #   REST (R, cURL) POST /api/chat with "stream": false -> message.content;
 #                POST /api/embed {model, input} -> embeddings (docs.ollama.com/api)
 #   Decision     `ollama run <tag> --ask "..." < file` (docs.ollama.com/capabilities/decision)
+#   Server (SSH) commands run on the server inside an SSH session: ollama pull,
+#                ollama stop, preload with keep_alive -1 and ollama ps
+#                (docs.ollama.com/cli, docs.ollama.com/faq). The commands are not
+#                passed as quoted ssh arguments, because Windows PowerShell 5.1
+#                drops nested quotes in arguments to native programs.
 
 SNIPPET_LANGS <- c("Command line" = "cli", "Python" = "python", "R" = "r", "cURL" = "curl")
+SERVER_LANG <- c("Server (SSH)" = "ssh")   # local searches only
+# Placeholders in the server snippet; the page fills them in the browser only.
+SSH_PLACEHOLDERS <- c(host = "user@server", current = "CURRENT_MODEL")
 SNIPPET_MODES <- c("My machine (local Ollama)" = "local", "Ollama Cloud API (API key)" = "cloud")
 
 snippet_ext <- function(lang) switch(lang, python = ".py", r = ".R", ".sh")
@@ -29,6 +37,7 @@ setup_cmd <- function(tag) {
 build_snippet <- function(row, kind, lang, mode) {
   tag <- row$tag
   if (is.na(tag)) tag <- row$name
+  if (lang == "ssh") return(server_snippet(tag))
   if (mode == "cloud") {
     api <- row$api_name
     if (is.na(api)) api <- tag
@@ -98,4 +107,40 @@ build_snippet <- function(row, kind, lang, mode) {
     sprintf("curl %s/api/%s \\", base, if (kind == "embed") "embed" else "chat"),
     if (mode == "cloud") "  -H \"Authorization: Bearer $OLLAMA_API_KEY\" \\",
     sprintf("  -d '%s'", payload)), collapse = "\n")
+}
+
+# Switch the model a chat app's Ollama server runs (e.g. the base model behind
+# an Open WebUI custom model). Only `tag` comes from the app's data (checked by
+# valid_name() when the library was read); the placeholders are filled in the
+# browser.
+server_snippet <- function(tag) {
+  h <- SSH_PLACEHOLDERS[["host"]]; cur <- SSH_PLACEHOLDERS[["current"]]
+  paste(c(
+    sprintf("# Switch the Ollama server behind your chat app to %s.", tag),
+    "# 1. From your computer, open a session on the server that runs Ollama:",
+    sprintf("ssh %s", h),
+    "",
+    "# 2. On the server: see which model is loaded now (NAME) and its memory use",
+    "ollama ps",
+    "",
+    "# 3. Download the new model",
+    sprintf("ollama pull %s", tag),
+    "",
+    "# 4. Free the memory of the model loaded now",
+    sprintf("ollama stop %s", cur),
+    "",
+    "# 5. Load the new model and keep it in memory (keep_alive -1 = until stopped)",
+    sprintf("curl -s http://localhost:11434/api/generate -d '{\"model\": \"%s\", \"keep_alive\": -1}'", tag),
+    "ollama ps   # check: the new model, its size and the GPU/CPU split",
+    "",
+    "# Optional: free the old model's disk space",
+    sprintf("# ollama rm %s", cur),
+    "",
+    "# 6. Point your chat app at the new model. Unloading the old one is not enough:",
+    "#    the app would load it again with its next message.",
+    "#    Open WebUI, for a custom model such as \"Kraken\": Workspace > Models >",
+    sprintf("#    edit the model > Base Model: %s > Save. Check its system prompt", tag),
+    "#    if it names the old model or its maker.",
+    "# If Ollama runs in Docker, put  docker exec -it <container>  before each",
+    "# ollama command, and run the curl line inside the container's network."), collapse = "\n")
 }

@@ -2,7 +2,8 @@ test_that("signals that do not apply get no weight", {
   w <- normalise_weights(DEFAULT_WEIGHTS, c("downloads", "context"))
   expect_equal(unname(w[c("tasks", "price")]), c(0, 0))
   expect_equal(sum(w), 1)
-  expect_equal(unname(w["downloads"] / w["context"]), 0.40 / 0.25)
+  expect_equal(unname(w["downloads"] / w["context"]), 0.35 / 0.20)
+  expect_equal(unname(w["speed"]), 0)
   expect_equal(sum(normalise_weights(c(downloads = 0, tasks = 0, context = 0, price = 0), "downloads")), 1)
 })
 

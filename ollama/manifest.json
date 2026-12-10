@@ -1523,7 +1523,7 @@
       "checksum": "4df01cc3e2d9f459d4218c083ac765f0"
     },
     "R/config.R": {
-      "checksum": "fc504575a7f93037ef1144d07ad4b058"
+      "checksum": "a17e41c441c20a01be966268570039ee"
     },
     "R/dev_fakes.R": {
       "checksum": "2665a650e0571a0a45d2ea19a0ab7da0"
@@ -1537,38 +1537,41 @@
     "R/licences.R": {
       "checksum": "f57a708cadae6d52c85b31a329c31499"
     },
+    "R/metadata.R": {
+      "checksum": "6bf771f1b5515cbf7acdd3e3be210827"
+    },
     "R/notices.R": {
-      "checksum": "9d1f7bd2bbf265954c03270f58bdea8b"
+      "checksum": "9b23b32725634d2a2a0a9dec0965cab2"
     },
     "R/parse.R": {
       "checksum": "c0a433720f1f464edacf7ddd0150069d"
     },
     "R/pipeline.R": {
-      "checksum": "062be63d37d6e55b632c4ece9c461de4"
+      "checksum": "4f1c60a1be088a2d9932f6ebbaf745da"
     },
     "R/reference_data.R": {
       "checksum": "c92b9f478b8d7cace3a0a2bfcd2211f5"
     },
     "R/scoring.R": {
-      "checksum": "923f3f5d5475125c58988a873de95209"
+      "checksum": "add4f3f23c5a8c2c7eeb8b409ed80225"
     },
     "R/snippets.R": {
-      "checksum": "9de54f3aedb1f5122c785c852ff63a74"
+      "checksum": "d3022544ac0633f12992d18cbde5cc89"
     },
     "R/ui_components.R": {
-      "checksum": "ed6fb809fc9ee7f035d424f6fe1e18a6"
+      "checksum": "550e631ded4a4c8a92227d60fb97a7ef"
     },
     "R/utils.R": {
       "checksum": "308ff4699c93346cdae8c5ab1269d36b"
     },
     "R/verdict.R": {
-      "checksum": "16f72f514683cf672e865ed9084a4a9d"
+      "checksum": "6d56b6a7583217af9167620281e42e0b"
     },
     "README.md": {
-      "checksum": "810bdc31cd6fb8770fc9b96d02735a4c"
+      "checksum": "d470dc85faf86b87fc5771c6c93eab8c"
     },
     "app.R": {
-      "checksum": "8626d5a04c613edf7b5f949bf3358d44"
+      "checksum": "e03cd70e02f07aa6785f07f28b5a1f67"
     },
     "data/licence_patterns.csv": {
       "checksum": "c00cb3c573d743613578ca44ecbf90aa"
@@ -1577,13 +1580,13 @@
       "checksum": "9f099569c5f6c53c14b4a7dd4b73a6b0"
     },
     "demo/PROVENANCE.md": {
-      "checksum": "c7697c0b5628780a5ac2164f65aeb04f"
+      "checksum": "321f235a65e2e8841864ef45af5210b7"
     },
     "demo/fixtures.json.gz": {
-      "checksum": "fbbf9fe085f892396aa031990eb6f896"
+      "checksum": "26f0bcb5d68648cea5f86da7debf4d48"
     },
     "www/app.css": {
-      "checksum": "44722d5a1132d9b33107ff0fe8219328"
+      "checksum": "4d6e52e44d233501be63f04adb7c2d6b"
     },
     "www/fonts/OFL.txt": {
       "checksum": "fb2cb10ca109fa6a2aac195b1fc8b3e1"
@@ -1608,6 +1611,9 @@
     },
     "www/fonts/schibsted-grotesk.css": {
       "checksum": "4d16ba3d0710525ad98f8c1ba19e0821"
+    },
+    "www/server-snippet.js": {
+      "checksum": "b2fa36e3c4c635604a74a407338eaa6b"
     }
   },
   "users": null

@@ -15,17 +15,21 @@ and recording every response.
 | Licence texts | `https://registry.ollama.ai/v2/library/{model}/blobs/{digest}` | 158 files | Cut to the first 4,000 characters, the most the app reads |
 
 To keep the file small, HTML pages are stored without scripts, styles, icons,
-navigation, copy buttons or the mobile-only copy of each tag row. Before storing
-a page, the build checks that the app's parsers return exactly the same result
-for the original and the reduced page.
+navigation, copy buttons or the mobile-only copy of each tag row. Model file
+pages are stored as only the rows the app reads (GGUF metadata without the
+tokenizer, and each tensor's name and shape), in the page's own row layout.
+Before storing a page, the build checks that the app's parsers return exactly
+the same result for the original and the reduced page.
 
 ## Searches the demo covers
 
 Every task, for both "My machine" and "Ollama Cloud", analysing up to 60 models
 with no minimum pull count. Also:
 
-- memory limits of 4, 8, 16 and 32 GB for chat, tool calling, reasoning and vision;
-- a 1 GB limit for embeddings;
+- machines with 4 GB VRAM + 8 GB RAM, 8 + 16, 16 + 32 and 24 + 64 for chat,
+  tool calling, reasoning and vision (automatic context);
+- mixture-of-experts only, on 8 GB VRAM + 32 GB RAM, for chat, tool calling and reasoning;
+- 2 GB of VRAM for embeddings;
 - minimum context windows of 32K and 128K for chat.
 
 Any combination of the sidebar settings works offline, but a search the list

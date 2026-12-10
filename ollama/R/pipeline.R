@@ -75,19 +75,18 @@ fetch_cloud_api_names <- function(client) {
   n[valid_name(n)]
 }
 
-# Picks the tag a model is ranked on. Returns list(row, note, reason); `row`
-# is NULL (and `reason` says why) when no tag satisfies the constraints.
-choose_tag <- function(tags, run_on, memory_gb = NA_real_, min_context = 0) {
-  none <- function(reason) list(row = NULL, note = "", reason = reason)
+# Tags a model can be ranked on, in order of preference, each with the note
+# that explains the choice. The pipeline takes the first one that also passes
+# the memory estimate and the mixture-of-experts filter (see choose_tags()).
+# Returns list(cands = data.frame or NULL, reason).
+#   No memory limit: the default tag (the one `ollama run <model>` pulls), then
+#     the smallest standard tags, then the smallest quantized ones.
+#   Memory limit: the largest standard tags whose download fits, then the
+#     largest quantized ones.
+tag_candidates <- function(tags, memory_gb = NA_real_, min_context = 0, moe_only = FALSE) {
+  none <- function(reason) list(cands = NULL, reason = reason)
   ctx_ok <- function(d) is.na(min_context) || min_context <= 0 | (!is.na(d$context) & d$context >= min_context)
   ctx_txt <- if (!is.na(min_context) && min_context > 0) sprintf(" with a context window of at least %s", fmt_context(min_context)) else ""
-  if (run_on == "cloud") {
-    cl <- tags[tags$cloud, , drop = FALSE]
-    if (!nrow(cl)) return(none("no cloud tag listed"))
-    ok <- cl[ctx_ok(cl), , drop = FALSE]
-    if (!nrow(ok)) return(none(paste0("no cloud tag", ctx_txt)))
-    return(list(row = ok[1, ], note = "first cloud tag listed", reason = ""))
-  }
   local <- tags[!tags$cloud & !is.na(tags$size_gb), , drop = FALSE]
   if (!nrow(local)) return(none(if (any(tags$cloud)) "only available on Ollama Cloud" else "no downloadable tag listed"))
   # "name:latest" duplicates the tag that carries the "latest" badge.
@@ -97,19 +96,146 @@ choose_tag <- function(tags, run_on, memory_gb = NA_real_, min_context = 0) {
     mem_txt <- if (!is.na(memory_gb)) sprintf(" fits in %s", fmt_gb(memory_gb)) else ""
     return(none(sprintf("no downloadable tag%s%s (smallest download: %s)", mem_txt, ctx_txt, fmt_gb(min(local$size_gb)))))
   }
-  default <- fits[fits$latest | endsWith(fits$tag, ":latest"), , drop = FALSE]
-  if (is.na(memory_gb) && nrow(default)) return(list(row = default[1, ], note = "default tag", reason = ""))
-  std <- fits[!is_quant_tag(fits$tag), , drop = FALSE]
-  pool <- if (nrow(std)) std else fits
-  kind <- if (nrow(std)) "standard" else "quantized"
-  if (is.na(memory_gb)) {
-    # No memory limit, but the default tag fails the context minimum: take the
-    # smallest tag that meets it rather than the largest (which can be 100+ GB).
-    pick <- pool[order(pool$size_gb, -pool$context), , drop = FALSE][1, ]
-    return(list(row = pick, note = sprintf("smallest %s tag%s", kind, ctx_txt), reason = ""))
+  quant <- is_quant_tag(fits$tag)
+  moe_txt <- if (moe_only) " mixture-of-experts" else ""
+  part <- function(d, kind, decreasing) {
+    if (!nrow(d)) return(NULL)
+    d <- d[order(if (decreasing) -d$size_gb else d$size_gb, -d$context), , drop = FALSE]
+    d$note <- if (is.na(memory_gb)) sprintf("smallest %s%s tag%s", kind, moe_txt, ctx_txt)
+              else sprintf("largest %s%s tag within %s%s", kind, moe_txt, fmt_gb(memory_gb), ctx_txt)
+    d
   }
-  pick <- pool[order(-pool$size_gb, -pool$context), , drop = FALSE][1, ]
-  list(row = pick, note = sprintf("largest %s tag within %s%s", kind, fmt_gb(memory_gb), ctx_txt), reason = "")
+  if (is.na(memory_gb)) {
+    default <- fits[fits$latest | endsWith(fits$tag, ":latest"), , drop = FALSE]
+    if (nrow(default)) default$note <- "default tag"
+    out <- rbind(if (nrow(default)) default, part(fits[!quant, , drop = FALSE], "standard", FALSE), part(fits[quant, , drop = FALSE], "quantized", FALSE))
+  } else {
+    out <- rbind(part(fits[!quant, , drop = FALSE], "standard", TRUE), part(fits[quant, , drop = FALSE], "quantized", TRUE))
+  }
+  list(cands = out[!duplicated(out$tag), , drop = FALSE], reason = "")
+}
+
+# Picks the tag a model is ranked on from its tag list alone (download sizes).
+# Returns list(row, note, reason); `row` is NULL (and `reason` says why) when
+# no tag satisfies the constraints.
+choose_tag <- function(tags, run_on, memory_gb = NA_real_, min_context = 0) {
+  if (run_on == "cloud") {
+    ctx_txt <- if (!is.na(min_context) && min_context > 0) sprintf(" with a context window of at least %s", fmt_context(min_context)) else ""
+    cl <- tags[tags$cloud, , drop = FALSE]
+    if (!nrow(cl)) return(list(row = NULL, note = "", reason = "no cloud tag listed"))
+    ok <- cl[is.na(min_context) | min_context <= 0 | (!is.na(cl$context) & cl$context >= min_context), , drop = FALSE]
+    if (!nrow(ok)) return(list(row = NULL, note = "", reason = paste0("no cloud tag", ctx_txt)))
+    return(list(row = ok[1, ], note = "first cloud tag listed", reason = ""))
+  }
+  tc <- tag_candidates(tags, memory_gb, min_context)
+  if (is.null(tc$cands)) return(list(row = NULL, note = "", reason = tc$reason))
+  list(row = tc$cands[1, ], note = tc$cands$note[1], reason = "")
+}
+
+# Tags of one size share an architecture ("30b", "30b-a3b-q4_K_M" -> "30b"),
+# so one model file page per size is enough to know whether it is a mixture
+# of experts and how large its KV cache is.
+tag_group <- function(tag) sub("-.*$", "", tag_suffix(tag))
+
+# Memory budget for the tag choice: VRAM + system RAM (either may be blank).
+memory_budget <- function(opts) {
+  v <- c(opts$vram_gb %||% NA_real_, opts$ram_gb %||% NA_real_)
+  if (all(is.na(v))) opts$memory_gb %||% NA_real_ else sum(v, na.rm = TRUE)
+}
+
+# Context the memory estimate plans for: the user's choice ("auto" = what
+# Ollama uses for the given VRAM), at least the minimum context window.
+planned_context <- function(opts) {
+  ctx <- if (identical(as.character(opts$run_ctx %||% "auto"), "auto")) ollama_default_ctx(opts$vram_gb %||% NA_real_) else as.numeric(opts$run_ctx)
+  max(ctx, opts$min_context %||% 0, na.rm = TRUE)
+}
+
+# Architecture facts for model file pages, keyed "name|group". Value: the
+# facts list, or FALSE when the page could not be read.
+fetch_facts <- function(client, need, manifests) {
+  keys <- names(need)
+  tags <- unlist(need, use.names = FALSE)
+  mf <- client$get_many(lapply(tags, function(t) manifest_spec(sub(":.*$", "", t), tag_suffix(t))))
+  for (j in seq_along(tags)) if (isTRUE(mf[[j]]$ok)) manifests[[tags[j]]] <- mf[[j]]$value
+  dig <- vapply(mf, function(r) if (isTRUE(r$ok)) model_digest(r$value) else NA_character_, "")
+  out <- setNames(rep(list(FALSE), length(keys)), keys)
+  have <- which(!is.na(dig))
+  if (length(have)) {
+    specs <- lapply(have, function(j) weights_page_spec(tags[j], dig[j]))
+    pages <- client$get_many(specs)
+    for (k in seq_along(have)) {
+      if (!isTRUE(pages[[k]]$ok)) next
+      f <- tryCatch(model_facts(parse_weights_page(pages[[k]]$value)), error = function(e) e)
+      if (inherits(f, "error")) {
+        client$stats$errors <- c(client$stats$errors, paste0(specs[[k]]$url, ": ", conditionMessage(f)))
+      } else out[[keys[have[k]]]] <- f
+    }
+  }
+  out
+}
+
+# Local tag choice with architecture facts: walks each model's candidates in
+# order of preference and takes the first that passes the mixture-of-experts
+# filter and whose estimated memory (high end) fits. A mixture of experts may
+# use VRAM + system RAM: it computes only its active parameters per token, so
+# the part in system RAM slows it down much less than a dense model. When the
+# VRAM is given, a dense tag must fit in VRAM alone unless opts$spill_dense. Model file pages
+# are fetched one size at a time, for all models in parallel, only as needed.
+# Returns per model list(row, note, reason, facts, est).
+choose_tags <- function(df, client, opts, manifests, max_rounds = 10L) {
+  n <- nrow(df)
+  budget <- opts$memory_gb; ctx <- opts$ctx_plan; moe_only <- isTRUE(opts$moe_only)
+  vram <- opts$vram_gb %||% NA_real_
+  dense_budget <- if (!is.na(vram) && !isTRUE(opts$spill_dense)) vram else budget
+  res <- vector("list", n)
+  cands <- vector("list", n); pos <- rep(1L, n)
+  seen_moe <- rep(FALSE, n); low_est <- rep(NA_real_, n); unread <- rep(0L, n); dense_vram <- rep(FALSE, n)
+  for (i in seq_len(n)) {
+    if (!df$tags_ok[i]) { res[[i]] <- list(row = NULL, reason = NA_character_); next }
+    tc <- tag_candidates(df$tags[[i]], budget, opts$min_context, moe_only)
+    if (is.null(tc$cands)) res[[i]] <- list(row = NULL, reason = tc$reason) else cands[[i]] <- tc$cands
+  }
+  facts <- list()
+  for (round in seq_len(max_rounds)) {
+    need <- list()
+    for (i in which(vapply(res, is.null, logical(1)))) {
+      cd <- cands[[i]]
+      repeat {
+        if (pos[i] > nrow(cd)) {
+          reason <- if (moe_only && !seen_moe[i]) {
+            if (unread[i] > 0) "no mixture-of-experts tag found (some model file pages could not be read)" else "no mixture-of-experts tag"
+          } else if (dense_vram[i]) {
+            sprintf("dense model larger than your %s of VRAM (smallest estimate: %s at %s context)%s",
+                    fmt_gb(vram), fmt_gb(low_est[i]), fmt_context(ctx),
+                    if (seen_moe[i]) " and no mixture-of-experts tag fits in VRAM + RAM" else "; allow dense models in system RAM to include it")
+          } else sprintf("estimated memory above %s for every tag whose download fits (lowest: %s at %s context)",
+                         fmt_gb(budget), fmt_gb(low_est[i]), fmt_context(ctx))
+          res[[i]] <- list(row = NULL, reason = reason); break
+        }
+        t <- cd[pos[i], ]
+        key <- paste0(df$name[i], "|", tag_group(t$tag))
+        if (!key %in% names(facts)) { if (!key %in% names(need)) need[[key]] <- t$tag; break }
+        f <- facts[[key]]
+        if (isFALSE(f)) unread[i] <- unread[i] + 1L
+        if (moe_only && !(is.list(f) && f$moe)) { pos[i] <- pos[i] + 1L; next }
+        if (is.list(f) && f$moe) seen_moe[i] <- TRUE
+        est <- if (is.list(f)) estimate_memory_gb(t$size_gb, f, ctx) else c(NA_real_, NA_real_)
+        lim <- if (is.list(f) && f$moe) budget else dense_budget
+        if (!is.na(lim) && !is.na(est[2]) && est[2] > lim) {
+          if (!identical(lim, budget)) dense_vram[i] <- TRUE
+          low_est[i] <- min(low_est[i], est[2], na.rm = TRUE); pos[i] <- pos[i] + 1L; next
+        }
+        res[[i]] <- list(row = t, note = t$note, reason = "", facts = if (is.list(f)) f else NULL, est = est)
+        break
+      }
+    }
+    if (!length(need)) break
+    facts <- c(facts, fetch_facts(client, need, manifests))
+  }
+  for (i in which(vapply(res, is.null, logical(1)))) {
+    res[[i]] <- list(row = NULL, reason = sprintf("more than %d sizes to check; set a memory limit or narrow the search", max_rounds))
+  }
+  res
 }
 
 # ---- filters ------------------------------------------------------------------
@@ -149,8 +275,16 @@ enrich <- function(df, client, opts, cards, patterns, api_names = character()) {
     df$tags_ok[i] <- TRUE
   }
 
-  # 2. Tag choice (and the cloud usage tier from the search cards)
+  # 2. Tag choice (and the cloud usage tier from the search cards). Local
+  #    searches also read each chosen tag's architecture (model file page).
+  for (col in c("arch")) df[[col]] <- rep(NA_character_, n)
+  for (col in c("total_b", "active_b", "experts", "experts_used", "mem_low_gb", "mem_gb", "vram_share")) df[[col]] <- rep(NA_real_, n)
+  df$moe <- rep(NA, n)
+  df$kv_exact <- rep(NA, n)
+  manifests <- new.env()
+  picks <- if (opts$run_on == "local") choose_tags(df, client, opts, manifests) else NULL
   for (i in seq_len(n)) {
+    k <- NA_integer_
     if (opts$run_on == "cloud") {
       k <- match(df$name[i], cards$name)
       if (!is.na(k)) { df$usage[i] <- cards$usage[k]; df$price_tier[i] <- cards$price_tier[k] }
@@ -160,16 +294,26 @@ enrich <- function(df, client, opts, cards, patterns, api_names = character()) {
         df$tag_context_label[i] <- cards$context_label[k]
         df$tag_context[i] <- parse_context(cards$context_label[k])
       }
-      if (opts$run_on == "local" && !is.na(opts$memory_gb)) df$exclusion_reason[i] <- "tag list could not be read, so the download size is unknown"
+      if (opts$run_on == "local" && (!is.na(opts$memory_gb) || isTRUE(opts$moe_only))) {
+        df$exclusion_reason[i] <- "tag list could not be read, so its size and architecture are unknown"
+      }
       next
     }
-    ch <- choose_tag(df$tags[[i]], opts$run_on, opts$memory_gb, opts$min_context)
+    ch <- if (opts$run_on == "local") picks[[i]] else choose_tag(df$tags[[i]], opts$run_on, opts$memory_gb, opts$min_context)
     if (is.null(ch$row)) { df$exclusion_reason[i] <- ch$reason; next }
     df$tag[i] <- ch$row$tag; df$tag_note[i] <- ch$note
     df$tag_size_label[i] <- ch$row$size_label; df$tag_size_gb[i] <- ch$row$size_gb
     df$tag_context_label[i] <- ch$row$context_label; df$tag_context[i] <- ch$row$context
     df$tag_input[i] <- ch$row$input
     if (opts$run_on == "cloud") df$api_name[i] <- cloud_api_name(ch$row$tag, api_names)
+    f <- ch$facts
+    if (!is.null(f)) {
+      df$arch[i] <- f$arch; df$moe[i] <- f$moe; df$total_b[i] <- f$total_b; df$active_b[i] <- f$active_b
+      df$experts[i] <- f$experts; df$experts_used[i] <- f$experts_used
+      df$mem_low_gb[i] <- ch$est[1]; df$mem_gb[i] <- ch$est[2]
+      df$kv_exact[i] <- isTRUE(all.equal(ch$est[1], ch$est[2])) && !isTRUE(f$kv_partial)
+      if (!is.na(opts$vram_gb %||% NA) && !is.na(ch$est[2])) df$vram_share[i] <- min(1, opts$vram_gb / ch$est[2])
+    }
   }
 
   # 3. Licence files from the registry. Cloud tags carry none, so cloud models
@@ -185,7 +329,10 @@ enrich <- function(df, client, opts, cards, patterns, api_names = character()) {
   need <- which(!is.na(lic_ref))
   texts <- vector("list", n)
   if (length(need)) {
-    mf <- client$get_many(lapply(need, function(i) manifest_spec(df$name[i], tag_suffix(lic_ref[i]))))
+    # Manifests read during the tag choice are reused.
+    mf <- lapply(need, function(i) if (!is.null(manifests[[lic_ref[i]]])) list(ok = TRUE, value = manifests[[lic_ref[i]]]) else NULL)
+    todo <- which(vapply(mf, is.null, logical(1)))
+    if (length(todo)) mf[todo] <- client$get_many(lapply(need[todo], function(i) manifest_spec(df$name[i], tag_suffix(lic_ref[i]))))
     dig <- lapply(mf, function(r) if (isTRUE(r$ok)) licence_digests(r$value) else NA)
     blob_specs <- list(); owner <- integer()
     for (j in seq_along(need)) {
@@ -232,6 +379,8 @@ apply_licence_filter <- function(df, opts) {
 run_pipeline <- function(opts, client, tasks, patterns, now = Sys.time()) {
   t0 <- Sys.time()
   opts <- utils::modifyList(DEFAULT_OPTIONS, opts)
+  opts$memory_gb <- if (opts$run_on == "local") memory_budget(opts) else NA_real_
+  opts$ctx_plan <- planned_context(opts)
   lib <- fetch_library(client)
   if (nzchar(opts$keyword)) lib <- lib[grepl(tolower(opts$keyword), tolower(lib$name), fixed = TRUE), , drop = FALSE]
   f <- apply_pool_filters(lib, opts, tasks)
@@ -263,9 +412,11 @@ run_pipeline <- function(opts, client, tasks, patterns, now = Sys.time()) {
 }
 
 # Signals that take part in a search: price only for cloud models (downloaded
-# models have no usage price), task match only when capabilities are preferred.
+# models have no usage price), speed only for downloaded ones (it needs the
+# model file's tensors), task match only when capabilities are preferred.
 applicable_signals <- function(opts) {
-  c("downloads", if (length(opts$prefer)) "tasks", "context", if (identical(opts$run_on, "cloud")) "price")
+  c("downloads", if (length(opts$prefer)) "tasks", "context", if (identical(opts$run_on, "cloud")) "price",
+    if (identical(opts$run_on, "local")) "speed")
 }
 
 rbind_fill <- function(a, b) {

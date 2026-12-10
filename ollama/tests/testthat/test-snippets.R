@@ -33,3 +33,20 @@ test_that("the snippet kind follows the task", {
   expect_equal(snippet_kind("decision", t), "decision")
   expect_equal(snippet_kind("vision", t), "chat")
 })
+
+test_that("the server snippet switches the model with placeholders the browser fills", {
+  row <- data.frame(name = "deepseek-r1", tag = "deepseek-r1:14b", api_name = NA)
+  code <- build_snippet(row, "chat", "ssh", "local")
+  expect_match(code, "ssh user@server", fixed = TRUE)
+  expect_match(code, "ollama pull deepseek-r1:14b", fixed = TRUE)
+  expect_match(code, "ollama stop CURRENT_MODEL", fixed = TRUE)
+  expect_match(code, '"keep_alive": -1', fixed = TRUE)
+  expect_match(code, "Base Model: deepseek-r1:14b", fixed = TRUE)
+  expect_identical(snippet_ext("ssh"), ".sh")
+  # Every command line parses as shell.
+  bash <- Sys.which("bash")
+  if (nzchar(bash)) {
+    f <- tempfile(fileext = ".sh"); writeLines(code, f)
+    expect_equal(system2(bash, c("-n", f), stdout = FALSE, stderr = FALSE), 0)
+  }
+})

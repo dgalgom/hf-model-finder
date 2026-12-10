@@ -18,6 +18,10 @@ WORKERS <- as.integer(Sys.getenv("OMF_WORKERS", "2"))
 CACHE_DIR <- Sys.getenv("OMF_CACHE_DIR", file.path(tempdir(), "omf-cache"))
 TASKS <- load_tasks(APP_DIR)
 CONTEXT_CHOICES <- c("Any" = 0, "8K" = 8192, "32K" = 32768, "128K" = 131072, "256K" = 262144, "1M" = 1048576)
+# Context the memory estimate plans for. "auto": what Ollama itself uses for
+# the VRAM given (docs.ollama.com/context-length).
+RUN_CTX_CHOICES <- c("Ollama's default for your VRAM" = "auto", "4K" = 4096, "8K" = 8192, "16K" = 16384,
+                     "32K" = 32768, "64K" = 65536, "128K" = 131072, "256K" = 262144)
 
 # Searches run in background R processes so one user's search never freezes
 # the app for other users of the same R process.
@@ -93,6 +97,7 @@ ui <- page_sidebar(
   tags$head(
     tags$link(rel = "stylesheet", href = "fonts/schibsted-grotesk.css"),
     tags$link(rel = "stylesheet", href = "app.css"),
+    tags$script(src = "server-snippet.js"),
     tags$script(HTML("function omfCopy(){var el=document.getElementById('snippet-code');if(!el)return;var t=el.innerText;var b=document.getElementById('copy-snippet');function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy code';},1500);}function fallback(){var ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){b.textContent='Select the code and copy it';}document.body.removeChild(ta);}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback);}else{fallback();}}")),
     tags$script(HTML("Shiny.addCustomMessageHandler('scrollTo', function(id){var e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});});")),
     tags$script(HTML("Shiny.addCustomMessageHandler('busy', function(m){var b=document.getElementById(m.id);if(!b)return;if(!b.dataset.label)b.dataset.label=b.textContent;b.disabled=m.on;b.textContent=m.on?m.text:b.dataset.label;});"))
@@ -115,8 +120,14 @@ ui <- page_sidebar(
         conditionalPanel("input.run_on == 'cloud'",
           helpText("Cloud-only models publish no licence file on Ollama, so 'needs review' is ticked for cloud searches. Check each provider's terms.")),
         conditionalPanel("input.run_on == 'local'",
-          numericInput("memory_gb", "Largest download that fits (GB, blank = any)", value = NULL, min = 0.1, step = 1),
-          helpText("Running a model needs somewhat more memory than its download size.")),
+          div(class = "memrow",
+            numericInput("vram_gb", "GPU VRAM (GB)", value = NULL, min = 0, step = 1),
+            numericInput("ram_gb", "System RAM (GB)", value = NULL, min = 0, step = 1)),
+          helpText("Blank = no limit. A tag must fit in VRAM + RAM by its estimated memory: download size plus the context cache."),
+          selectInput("run_ctx", "Context you will run", choices = RUN_CTX_CHOICES, selected = DEFAULT_OPTIONS$run_ctx),
+          checkboxInput("moe_only", "Mixture-of-experts models only", value = DEFAULT_OPTIONS$moe_only),
+          checkboxInput("spill_dense", "Let dense models use system RAM (slower)", value = DEFAULT_OPTIONS$spill_dense),
+          helpText("With VRAM given, dense models must fit in VRAM: a token reads all their weights, so the part in system RAM slows every token. A mixture of experts reads only its active experts, so it may use system RAM.")),
         selectInput("min_context", "Minimum context window", choices = CONTEXT_CHOICES, selected = 0),
         checkboxGroupInput("prefer", "Preferred extra capabilities (task match signal)", choices = PREFERABLE),
         numericInput("min_pulls", "Min pulls (all-time)", value = DEFAULT_OPTIONS$min_pulls, min = 0, step = 1000),
@@ -167,13 +178,17 @@ server <- function(input, output, session) {
 
   current_opts <- reactive({
     local <- identical(input$run_on, "local")
-    mem <- input$memory_gb
+    gb <- function(x) if (!local || is.null(x) || is.na(x) || x <= 0) NA_real_ else as.numeric(x)
     list(
       task = input$task,
       run_on = input$run_on,
       prefer = input$prefer %||% character(),
       licence_classes = input$licences %||% character(),
-      memory_gb = if (!local || is.null(mem) || is.na(mem)) NA_real_ else as.numeric(mem),
+      vram_gb = gb(input$vram_gb),
+      ram_gb = gb(input$ram_gb),
+      run_ctx = if (local) input$run_ctx %||% "auto" else "auto",
+      moe_only = local && isTRUE(input$moe_only),
+      spill_dense = local && isTRUE(input$spill_dense),
       min_context = as.numeric(input$min_context %||% 0),
       min_pulls = as.numeric(input$min_pulls %||% 0),
       enrich_n = as.integer(input$enrich_n),
@@ -477,19 +492,20 @@ server <- function(input, output, session) {
     row <- v$ranked[v$ranked$name == name, , drop = FALSE]
     kind <- snippet_kind(r$task, TASKS)
     lang <- input$snip_lang %||% "cli"
+    if (lang == "ssh" && r$run_on == "cloud") lang <- "cli"
     mode <- if (r$run_on == "cloud") input$snip_mode %||% "local" else "local"
-    if (kind == "decision") note <- c(note, "Decision models are used from the command line; the same code is shown for every language.")
+    if (lang == "ssh") note <- c(note, "Run these on the server behind your chat app. Fill in the server and the model it runs now: the page puts them into the code shown and copied, nothing is sent to this app's server. The downloaded file keeps the placeholders.") else if (kind == "decision") note <- c(note, "Decision models are used from the command line; the same code is shown for every language.")
     if (mode == "cloud" && is.na(row$api_name)) {
       note <- c(note, "This model is not in the Ollama Cloud API's model list (ollama.com/api/tags); the code uses its cloud tag, which may not work for direct API calls.")
     }
     base <- if (mode == "cloud" && !is.na(row$api_name)) row$api_name else if (is.na(row$tag)) row$name else row$tag
     list(code = build_snippet(row, kind, lang, mode), note = paste(note, collapse = " "),
-         filename = paste0(gsub("[^A-Za-z0-9._-]+", "_", base), "_", mode, snippet_ext(lang)))
+         filename = paste0(gsub("[^A-Za-z0-9._-]+", "_", base), "_", if (lang == "ssh") "server" else mode, snippet_ext(lang)), ssh = lang == "ssh")
   })
 
   output$snippet <- renderUI({
     s <- snippet()
-    snippet_view(s$code, s$note, s$filename)
+    snippet_view(s$code, s$note, s$filename, s$ssh)
   })
 
   output$dl_snippet <- downloadHandler(

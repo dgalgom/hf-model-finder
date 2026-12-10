@@ -49,7 +49,7 @@ privacy_notice <- function(cache_hours = cache_ttl_hours(), info = operator_info
     htmltools::tags$ul(
       li(LICENCE_DISCLAIMER),
       li(paste("Rankings use only what the Ollama model pages show (capabilities, pulls, context windows and cloud usage tiers),",
-        "read at the time of the search. They measure adoption, fit and price, not answer quality:",
+        "read at the time of the search. They measure adoption, fit, price and size, not answer quality:",
         "evaluate shortlisted models on your own task before relying on one."))),
     htmltools::p(class = "fine", "Model Finder for Ollama is open source (MIT licence) and provided without warranty."))
 }

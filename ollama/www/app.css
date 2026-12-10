@@ -116,3 +116,8 @@ svg.lineage .ln-empty { font-size: 12px; fill: #8f8a82; }
 .token-box { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 6px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
 .token-box .form-group { margin-bottom: 8px; }
 .token-box .fine { margin: 8px 0 0; }
+.memrow { display: flex; gap: 8px; }
+.memrow .form-group { flex: 1 1 0; min-width: 0; }
+.sshbar { gap: 4px 16px; margin-bottom: 8px; }
+.sshbar label { font-size: .875rem; display: flex; flex-direction: column; gap: 2px; }
+.sshbar input { width: 260px; font-family: var(--bs-font-monospace); font-size: .875rem; }

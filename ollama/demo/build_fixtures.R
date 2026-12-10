@@ -7,6 +7,9 @@
 #     white space between tags dropped). The parsers are checked to give
 #     identical results on the original and the minified page before a page
 #     is stored.
+#   - model file pages (ollama.com/library/{tag}/blobs/{digest}) reduced to the
+#     rows the app reads: GGUF metadata (key, value; tokenizer rows dropped) and
+#     tensors (name, shape). Checked to parse identically before storing.
 #   - licence files cut to HTTP$licence_chars characters, the most the app reads.
 #   - JSON responses (registry manifests, the cloud model list) unchanged.
 # Requests the demo searches do not make are answered with "not available in
@@ -18,14 +21,18 @@ for (f in list.files("R", full.names = TRUE)) source(f)
 tasks <- load_tasks()
 patterns <- load_licence_patterns()
 
+MACHINES <- list(c(4, 8), c(8, 16), c(16, 32), c(24, 64))
 DEMO_SEARCHES <- c(
   # Every task, both targets, the widest analysis the app offers.
   unlist(lapply(tasks$id, function(t) lapply(c("local", "cloud"), function(r)
     list(task = t, run_on = r, enrich_n = 60L, min_pulls = 0))), recursive = FALSE),
-  # Common memory limits for the generative tasks.
-  unlist(lapply(c("chat", "tools", "thinking", "vision"), function(t) lapply(c(4, 8, 16, 32), function(m)
-    list(task = t, run_on = "local", enrich_n = 60L, min_pulls = 0, memory_gb = m))), recursive = FALSE),
-  list(list(task = "embedding", run_on = "local", enrich_n = 60L, min_pulls = 0, memory_gb = 1)),
+  # Common machines (GPU VRAM, system RAM) for the generative tasks.
+  unlist(lapply(c("chat", "tools", "thinking", "vision"), function(t) lapply(MACHINES, function(m)
+    list(task = t, run_on = "local", enrich_n = 60L, min_pulls = 0, vram_gb = m[1], ram_gb = m[2]))), recursive = FALSE),
+  # Mixture-of-experts only, on a small GPU with plenty of system RAM.
+  lapply(c("chat", "tools", "thinking"), function(t)
+    list(task = t, run_on = "local", enrich_n = 60L, min_pulls = 0, vram_gb = 8, ram_gb = 32, moe_only = TRUE)),
+  list(list(task = "embedding", run_on = "local", enrich_n = 60L, min_pulls = 0, vram_gb = 2)),
   # Minimum context windows without a memory limit.
   lapply(c(32768, 131072), function(cx) list(task = "chat", run_on = "local", enrich_n = 60L, min_pulls = 0, min_context = cx))
 )
@@ -51,6 +58,21 @@ page_parser <- function(url) {
   NULL
 }
 
+is_weights_page <- function(url) startsWith(url, paste0(OLLAMA_SITE, "/library/")) && grepl("/blobs/[0-9a-f]+$", url)
+
+# Model file page -> only the rows parse_weights_page() reads, in its layout.
+reduce_weights_page <- function(x) {
+  p <- parse_weights_page(x)
+  e <- function(v) htmltools::htmlEscape(v)
+  small <- paste0("<html><body><ul>",
+    paste0('<li class="grid-cols-8"><div><div>', e(names(p$meta)), "</div></div><div>", e(unname(p$meta)), "</div></li>", collapse = ""),
+    "</ul><ul>",
+    paste0('<li class="grid-cols-8"><div><div>', e(p$tensors$name), "</div></div><div></div><div>", e(p$tensors$shape), "</div></li>", collapse = ""),
+    "</ul></body></html>")
+  if (!identical(p, parse_weights_page(small))) stop("Reducing changes the parse of a model file page")
+  small
+}
+
 recorded <- new.env()
 recorder <- function(specs) {
   out <- vector("list", length(specs))
@@ -61,7 +83,9 @@ recorder <- function(specs) {
     for (j in seq_along(todo)) {
       s <- specs[[todo[j]]]; r <- fresh[[j]]
       if (isTRUE(r$ok) && identical(s$type %||% "text", "text")) {
-        if (grepl("/blobs/", s$url)) {
+        if (is_weights_page(s$url)) {
+          r$value <- reduce_weights_page(r$value)
+        } else if (grepl("/blobs/", s$url)) {
           r$value <- substr(r$value, 1, HTTP$licence_chars)
         } else {
           small <- minify_html(r$value)
@@ -86,7 +110,8 @@ for (o in DEMO_SEARCHES) {
   res <- run_pipeline(o, client, tasks, patterns)
   v <- build_verdict(res, DEFAULT_WEIGHTS)
   summary_rows[[length(summary_rows) + 1]] <- data.frame(
-    task = o$task, run_on = o$run_on, memory_gb = o$memory_gb %||% NA, min_context = o$min_context %||% NA,
+    task = o$task, run_on = o$run_on, vram_gb = o$vram_gb %||% NA, ram_gb = o$ram_gb %||% NA,
+    moe_only = isTRUE(o$moe_only), min_context = o$min_context %||% NA,
     ranked = nrow(res$models), pick = if (is.null(v)) NA else v$pick$name, tag = if (is.null(v)) NA else v$pick$tag)
 }
 summary_df <- do.call(rbind, summary_rows)

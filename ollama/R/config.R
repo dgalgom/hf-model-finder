@@ -11,24 +11,27 @@ OLLAMA_LOCAL_DEFAULT <- "http://localhost:11434"
 # served by Ollama's cloud (tags named "cloud" or ending in "-cloud").
 RUN_ON <- c("My machine (download the model)" = "local", "Ollama Cloud (hosted)" = "cloud")
 
-# The four scoring signals. All of them come from what the Ollama model pages
-# show: capabilities ("tasks"), pulls ("downloads"), the context window of the
-# chosen tag and, for cloud models, the usage (price) tier.
+# The scoring signals. All of them come from what ollama.com shows: capabilities
+# ("tasks"), pulls ("downloads"), the context window of the chosen tag, for
+# cloud models the usage (price) tier and, for downloaded models, the active
+# parameters of the chosen tag's model file ("speed": fewer active parameters,
+# less compute per generated token).
 SIGNALS <- c(
   downloads = "Downloads (all-time pulls)",
   tasks     = "Task match (preferred capabilities)",
   context   = "Context window",
-  price     = "Price (cloud usage tier)"
+  price     = "Price (cloud usage tier)",
+  speed     = "Speed (active parameters)"
 )
-DEFAULT_WEIGHTS <- c(downloads = 0.40, tasks = 0.20, context = 0.25, price = 0.15)
+DEFAULT_WEIGHTS <- c(downloads = 0.35, tasks = 0.15, context = 0.20, price = 0.15, speed = 0.15)
 
 # Alternative weightings for the robustness check of the verdict. Signals that
 # do not apply to a search (see applicable_signals()) get weight 0 everywhere.
 SCENARIOS <- list(
-  "popularity-led" = c(downloads = .60, tasks = .15, context = .15, price = .10),
-  "fit-led"        = c(downloads = .15, tasks = .45, context = .30, price = .10),
-  "equal weights"  = c(downloads = .25, tasks = .25, context = .25, price = .25),
-  "cost-led"       = c(downloads = .20, tasks = .15, context = .15, price = .50)
+  "popularity-led"  = c(downloads = .55, tasks = .10, context = .15, price = .10, speed = .10),
+  "fit-led"         = c(downloads = .15, tasks = .40, context = .25, price = .10, speed = .10),
+  "equal weights"   = c(downloads = .20, tasks = .20, context = .20, price = .20, speed = .20),
+  "efficiency-led"  = c(downloads = .15, tasks = .10, context = .10, price = .35, speed = .30)
 )
 
 # Usage tiers shown on ollama.com cloud model cards (number of "$" out of 4).
@@ -49,7 +52,12 @@ DEFAULT_OPTIONS <- list(
   run_on            = "local",
   prefer            = character(),       # preferred extra capabilities (task-match signal)
   licence_classes   = c("permissive", "copyleft"),
-  memory_gb         = NA_real_,          # largest download that fits, local only
+  vram_gb           = NA_real_,          # GPU memory, local only
+  ram_gb            = NA_real_,          # system RAM available to the model, local only
+  memory_gb         = NA_real_,          # set by run_pipeline(): VRAM + RAM
+  run_ctx           = "auto",            # context the memory estimate plans for ("auto": Ollama's default for the VRAM)
+  moe_only          = FALSE,             # only mixture-of-experts tags
+  spill_dense       = FALSE,             # let dense models use system RAM too (slow); MoE always may
   min_context       = 0,
   min_pulls         = 1000,
   enrich_n          = 30L,
